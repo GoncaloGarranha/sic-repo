@@ -1,0 +1,60 @@
+CREATE SCHEMA IF NOT EXISTS privacy;     -- PII (fica na loja)
+CREATE SCHEMA IF NOT EXISTS shared;-- vistas seguras p/ HQ
+CREATE SCHEMA IF NOT EXISTS catalog;  -- dados da loja (sem PII)
+CREATE SCHEMA IF NOT EXISTS sales;   -- vendas (sem PII)
+
+
+-- 1) Tabela de clientes (LOJA) — PII fica aqui
+CREATE TABLE IF NOT EXISTS privacy.customers (
+    customer_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    address      TEXT,           -- visivel
+    created_at   TIMESTAMPTZ(3) NOT NULL,
+    email        TEXT,           -- PII (NÃO sai)
+    costumer_name TEXT,           -- PII (NÃO sai)
+    nif          TEXT,           -- visivel
+    phone        TEXT,           -- PII (NÃO sai)
+    updated_at   TIMESTAMPTZ(3) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS catalog.store (
+    store_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(), -- chave interna p/ FKs
+    code       TEXT NOT NULL UNIQUE,
+    store_name TEXT NOT NULL,
+    city       TEXT,
+    phone      TEXT,
+    timezone   TEXT,
+    created_at TIMESTAMPTZ(3) NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE catalog.product(LIKE hq.product INCLUDING ALL);
+
+CREATE TABLE IF NOT EXISTS sales.sale (
+    sale_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    channel       TEXT NOT NULL,  -- loja, online, etc
+    currency      TEXT NOT NULL,
+    customer_id  UUID REFERENCES privacy.customers(costumer_id),  -- permitido, sem PII
+    sale_datetime TIMESTAMPTZ(3) NOT NULL,
+    sale_number   TEXT NOT NULL,
+    store_code     TEXT NOT NULL REFERENCES catalog.store(store_code),
+    status        TEXT NOT NULL,
+    store_id      UUID REFERENCES catalog.store(store_id),  -- chave interna p/ joins
+    total_discount NUMERIC(12,2) NOT NULL CHECK (total_discount >= 0),
+    total_gross   NUMERIC(12,2) NOT NULL CHECK (total_gross >= 0),
+    total_net     NUMERIC(12,2) NOT NULL CHECK (total_net >= 0),
+    total_tax     NUMERIC(12,2) NOT NULL CHECK (total_tax >= 0),
+    created_at     TIMESTAMPTZ(3) NOT NULL,
+    updated_at     TIMESTAMPTZ(3) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sales.sale_item (
+    sale_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    discount_amount NUMERIC(12,2) NOT NULL CHECK (discount_amount >= 0),
+    line_total    NUMERIC(12,2) NOT NULL CHECK (line_total >= 0),
+    product_id  UUID NOT NULL REFERENCES catalog.product(product_id),
+    quantity    NUMERIC(12,3) NOT NULL CHECK (quantity > 0),
+    sale_id     UUID NOT NULL REFERENCES sales.sale(sale_id),
+    tax_rate_pct NUMERIC(5,2) NOT NULL CHECK (tax_rate_pct >= 0),
+    unit_price   NUMERIC(12,2) NOT NULL CHECK (unit_price >= 0),
+    created_at   TIMESTAMPTZ(3) NOT NULL,
+);

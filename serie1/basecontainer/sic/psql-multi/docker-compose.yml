@@ -1,0 +1,44 @@
+name: sic-sales-multi
+services:
+  pg-store-a:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    command: >
+      postgres -c wal_level=logical
+               -c max_wal_senders=10
+               -c max_replication_slots=10
+               -c max_worker_processes=10
+    volumes:
+      - store_a_data:/var/lib/postgresql/data
+
+  pg-store-b:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    command: >
+      postgres -c wal_level=logical
+               -c max_wal_senders=10
+               -c max_replication_slots=10
+               -c max_worker_processes=10
+    volumes:
+      - store_b_data:/var/lib/postgresql/data
+
+
+  pg-hq:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - hq_data:/var/lib/postgresql/data
+
+volumes:
+  store_a_data:
+  store_b_data:
+  hq_data:

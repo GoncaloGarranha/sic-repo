@@ -7,6 +7,13 @@ CREATE SCHEMA IF NOT EXISTS hq;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+DO $$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'store_a_sub') THEN
+        CREATE ROLE store_a_sub WITH LOGIN REPLICATION PASSWORD 'store_a_password';
+    END IF;
+END$$;
+
 
 -- 1) Tabela de clientes (LOJA) — PII fica aqui
 CREATE TABLE IF NOT EXISTS privacy.customers (
@@ -20,6 +27,8 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
     updated_at   TIMESTAMPTZ(3) NOT NULL
 );
 
+--- CATALOG SCHEMA ---
+
 CREATE TABLE IF NOT EXISTS catalog.store (
     store_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(), -- chave interna p/ FKs
     code       TEXT NOT NULL UNIQUE,
@@ -30,6 +39,9 @@ CREATE TABLE IF NOT EXISTS catalog.store (
     created_at TIMESTAMPTZ(3) NOT NULL,
     updated_at TIMESTAMPTZ(3) NOT NULL
 );
+
+DROP PUBLICATION IF EXISTS pub_stores;
+CREATE PUBLICATION pub_stores FOR TABLE catalog.store;
 
 DROP TABLE IF EXISTS catalog.product CASCADE;
 CREATE TABLE catalog.product (
@@ -46,9 +58,11 @@ CREATE TABLE catalog.product (
 );
 
 CREATE SUBSCRIPTION sub_product
-    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_sub password=Muda_Esta_Senha!'
+    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_sub password=hq_password'
     PUBLICATION pub_product
     WITH (copy_data = true, create_slot = true, enabled = true);
+
+--- SALES SCHEMA  ---
 
 CREATE TABLE IF NOT EXISTS sales.sales (
     sale_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -66,6 +80,9 @@ CREATE TABLE IF NOT EXISTS sales.sales (
     created_at     TIMESTAMPTZ(3) NOT NULL,
     updated_at     TIMESTAMPTZ(3) NOT NULL
 );
+
+DROP PUBLICATION IF EXISTS pub_sales;
+CREATE PUBLICATION pub_sales FOR TABLE catalog.store;
 
 CREATE TABLE IF NOT EXISTS sales.payments
 (
@@ -89,6 +106,8 @@ CREATE TABLE IF NOT EXISTS sales.sale_item (
     created_at      TIMESTAMPTZ(3) NOT NULL
 );
 
+--- STOCK STREAM ---
+
 CREATE TABLE IF NOT EXISTS stock.inventory (
     product_id   UUID NOT NULL REFERENCES catalog.product(product_id),
     store_id     UUID NOT NULL REFERENCES catalog.store(store_id),
@@ -97,6 +116,9 @@ CREATE TABLE IF NOT EXISTS stock.inventory (
     updated_at   TIMESTAMPTZ(3) NOT NULL,
     PRIMARY KEY (product_id, store_id)
 );
+
+DROP PUBLICATION IF EXISTS pub_inv;
+CREATE PUBLICATION pub_inv FOR TABLE stock.inventory;
 
 CREATE TABLE IF NOT EXISTS stock.stock_movement (
     movement_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -2,6 +2,8 @@ CREATE SCHEMA IF NOT EXISTS privacy;     -- PII (fica na loja)
 CREATE SCHEMA IF NOT EXISTS shared;-- vistas seguras p/ HQ
 CREATE SCHEMA IF NOT EXISTS catalog;  -- dados da loja (sem PII)
 CREATE SCHEMA IF NOT EXISTS sales;   -- vendas (sem PII)
+CREATE SCHEMA IF NOT EXISTS stock;
+CREATE SCHEMA IF NOT EXISTS hq;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -12,7 +14,7 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
     address      TEXT,           -- visivel
     created_at   TIMESTAMPTZ(3) NOT NULL,
     email        TEXT,           -- PII (NÃO sai)
-    costumer_name TEXT,           -- PII (NÃO sai)
+    customer_name TEXT,           -- PII (NÃO sai)
     nif          TEXT,           -- visivel
     phone        TEXT,           -- PII (NÃO sai)
     updated_at   TIMESTAMPTZ(3) NOT NULL
@@ -25,20 +27,36 @@ CREATE TABLE IF NOT EXISTS catalog.store (
     city       TEXT,
     phone      TEXT,
     timezone   TEXT,
-    created_at TIMESTAMPTZ(3) NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ(3) NOT NULL,
+    updated_at TIMESTAMPTZ(3) NOT NULL
 );
 
-CREATE TABLE catalog.product(LIKE hq.product INCLUDING ALL);
+DROP TABLE IF EXISTS catalog.product CASCADE;
+CREATE TABLE catalog.product (
+    product_id   UUID PRIMARY KEY,
+    store_id     INT,
+    sku          TEXT UNIQUE NOT NULL,
+    product_name TEXT NOT NULL,
+    description  TEXT,
+    global_price NUMERIC(10,2) NOT NULL,
+    store_price  NUMERIC(10,2),
+    is_active    BOOLEAN,
+    created_at   TIMESTAMPTZ,
+    updated_at   TIMESTAMPTZ
+);
 
-CREATE TABLE IF NOT EXISTS sales.sale (
+CREATE SUBSCRIPTION sub_product
+    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_sub password=Muda_Esta_Senha!'
+    PUBLICATION pub_product
+    WITH (copy_data = true, create_slot = true, enabled = true);
+
+CREATE TABLE IF NOT EXISTS sales.sales (
     sale_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     channel       TEXT NOT NULL,  -- loja, online, etc
     currency      TEXT NOT NULL,
-    customer_id  UUID REFERENCES privacy.customers(costumer_id),  -- permitido, sem PII
+    customer_id  UUID REFERENCES privacy.customers(customer_id),  -- permitido, sem PII
     sale_datetime TIMESTAMPTZ(3) NOT NULL,
     sale_number   TEXT NOT NULL,
-    store_code     TEXT NOT NULL REFERENCES catalog.store(store_code),
     status        TEXT NOT NULL,
     store_id      UUID REFERENCES catalog.store(store_id),  -- chave interna p/ joins
     total_discount NUMERIC(12,2) NOT NULL CHECK (total_discount >= 0),
@@ -51,24 +69,24 @@ CREATE TABLE IF NOT EXISTS sales.sale (
 
 CREATE TABLE IF NOT EXISTS sales.payments
 (
-    payment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    amount     NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
-    method     TEXT NOT NULL,  -- cash, card, etc
-    provider_set TEXT,        -- visa, mastercard, etc
-    sale_id    UUID NOT NULL REFERENCES sales.sale(sale_id),
-    status     TEXT NOT NULL
+    payment_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    amount       NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+    method       TEXT          NOT NULL,  -- cash, card, etc
+    provider_ref TEXT,        -- visa, mastercard, etc
+    sale_id      UUID          NOT NULL REFERENCES sales.sales(sale_id),
+    status       TEXT          NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sales.sale_item (
-    sale_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    discount_amount NUMERIC(12,2) NOT NULL CHECK (discount_amount >= 0),
-    line_total    NUMERIC(12,2) NOT NULL CHECK (line_total >= 0),
-    product_id  UUID NOT NULL REFERENCES catalog.product(product_id),
-    quantity    NUMERIC(12,3) NOT NULL CHECK (quantity > 0),
-    sale_id     UUID NOT NULL REFERENCES sales.sale(sale_id),
-    tax_rate_pct NUMERIC(5,2) NOT NULL CHECK (tax_rate_pct >= 0),
-    unit_price   NUMERIC(12,2) NOT NULL CHECK (unit_price >= 0),
-    created_at   TIMESTAMPTZ(3) NOT NULL
+    sale_item_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    discount_amount NUMERIC(12,2)  NOT NULL CHECK (discount_amount >= 0),
+    line_total      NUMERIC(12,2)  NOT NULL CHECK (line_total >= 0),
+    product_id      UUID           NOT NULL REFERENCES catalog.product(product_id),
+    quantity        NUMERIC(12,3)  NOT NULL CHECK (quantity > 0),
+    sale_id         UUID           NOT NULL REFERENCES sales.sales(sale_id),
+    tax_rate_pct    NUMERIC(5,2)   NOT NULL CHECK (tax_rate_pct >= 0),
+    unit_price      NUMERIC(12,2)  NOT NULL CHECK (unit_price >= 0),
+    created_at      TIMESTAMPTZ(3) NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS stock.inventory (
@@ -84,7 +102,7 @@ CREATE TABLE IF NOT EXISTS stock.stock_movement (
     movement_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     product_id   UUID NOT NULL REFERENCES catalog.product(product_id),
     store_id     UUID NOT NULL REFERENCES catalog.store(store_id),
-    ref_sale_id  UUID REFERENCES sales.sale(sale_id),                                -- opcional (liga a sales.sale)
+    ref_sale_id  UUID REFERENCES sales.sales(sale_id),                                -- opcional (liga a sales.sale)
     reason       TEXT NOT NULL,                       -- purchase|transfer|sale|adjust|return...
     qty_delta    NUMERIC(12,3) NOT NULL,              -- + entrada | - saída
     created_at   TIMESTAMPTZ(3) NOT NULL

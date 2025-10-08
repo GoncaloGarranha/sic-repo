@@ -3,6 +3,8 @@ CREATE SCHEMA IF NOT EXISTS shared;-- vistas seguras p/ HQ
 CREATE SCHEMA IF NOT EXISTS catalog;  -- dados da loja (sem PII)
 CREATE SCHEMA IF NOT EXISTS sales;   -- vendas (sem PII)
 
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 
 -- 1) Tabela de clientes (LOJA) — PII fica aqui
 CREATE TABLE IF NOT EXISTS privacy.customers (
@@ -47,6 +49,16 @@ CREATE TABLE IF NOT EXISTS sales.sale (
     updated_at     TIMESTAMPTZ(3) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS sales.payments
+(
+    payment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    amount     NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+    method     TEXT NOT NULL,  -- cash, card, etc
+    provider_set TEXT,        -- visa, mastercard, etc
+    sale_id    UUID NOT NULL REFERENCES sales.sale(sale_id),
+    status     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sales.sale_item (
     sale_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     discount_amount NUMERIC(12,2) NOT NULL CHECK (discount_amount >= 0),
@@ -56,5 +68,26 @@ CREATE TABLE IF NOT EXISTS sales.sale_item (
     sale_id     UUID NOT NULL REFERENCES sales.sale(sale_id),
     tax_rate_pct NUMERIC(5,2) NOT NULL CHECK (tax_rate_pct >= 0),
     unit_price   NUMERIC(12,2) NOT NULL CHECK (unit_price >= 0),
-    created_at   TIMESTAMPTZ(3) NOT NULL,
+    created_at   TIMESTAMPTZ(3) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS stock.inventory (
+    product_id   UUID NOT NULL REFERENCES catalog.product(product_id),
+    store_id     UUID NOT NULL REFERENCES catalog.store(store_id),
+    qty_on_hand  NUMERIC(12,3) NOT NULL,             -- saldo atual
+    safety_stock NUMERIC(12,3),                      -- opcional
+    updated_at   TIMESTAMPTZ(3) NOT NULL,
+    PRIMARY KEY (product_id, store_id)
+);
+
+CREATE TABLE IF NOT EXISTS stock.stock_movement (
+    movement_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id   UUID NOT NULL REFERENCES catalog.product(product_id),
+    store_id     UUID NOT NULL REFERENCES catalog.store(store_id),
+    ref_sale_id  UUID REFERENCES sales.sale(sale_id),                                -- opcional (liga a sales.sale)
+    reason       TEXT NOT NULL,                       -- purchase|transfer|sale|adjust|return...
+    qty_delta    NUMERIC(12,3) NOT NULL,              -- + entrada | - saída
+    created_at   TIMESTAMPTZ(3) NOT NULL
+);
+
+

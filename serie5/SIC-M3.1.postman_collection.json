@@ -1,0 +1,638 @@
+{
+	"info": {
+		"_postman_id": "aad5fcba-5496-4ae2-9539-1480b6318f11",
+		"name": "SIC-M3.1",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "29924915",
+		"_collection_link": "https://cloudy-moon-709355.postman.co/workspace/SIC~d2253683-19f8-44dc-a9ff-c1805d51a375/collection/29924915-aad5fcba-5496-4ae2-9539-1480b6318f11?action=share&source=collection_link&creator=29924915"
+	},
+	"item": [
+		{
+			"name": "payment",
+			"item": [
+				{
+					"name": "Payment Service health",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "localhost:8081/payment-service/healthy",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"payment-service",
+								"healthy"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Post payment order",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Content-Type is present\", function () {",
+									"    pm.response.to.have.header(\"Content-Type\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"protocolProfileBehavior": {
+						"disabledSystemHeaders": {
+							"content-type": true
+						}
+					},
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cardid\":\"4003-9410-7938-2960\",\n    \"amount\": 10,\n    \"issuer\": \"john\",\n    \"transaction\":\"CC-SD-345\"\n}"
+						},
+						"url": {
+							"raw": "localhost:8081/payment-service/pay",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"payment-service",
+								"pay"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Post refund order",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Content-Type is present\", function () {",
+									"    pm.response.to.have.header(\"Content-Type\");",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"protocolProfileBehavior": {
+						"disabledSystemHeaders": {
+							"content-type": true
+						}
+					},
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cardid\":\"4003-9410-7938-2960\",\n    \"amount\": 12.3,\n    \"issuer\": \"john\",\n    \"transaction\":\"CC-SD-345\"\n}"
+						},
+						"url": {
+							"raw": "localhost:8081/payment-service/refund",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"payment-service",
+								"refund"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "1- Test service healthy\n\n2- Test payment\n\n3- Test refund\n\n4- Test Error conditions"
+		},
+		{
+			"name": "order",
+			"item": [
+				{
+					"name": "Order Service health",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "localhost:8082/order-service/healthy",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"order-service",
+								"healthy"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Post order",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Content-Type is present\", function () {",
+									"    pm.response.to.have.header(\"Content-Type\");",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"protocolProfileBehavior": {
+						"disabledSystemHeaders": {
+							"content-type": true
+						}
+					},
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"cardid\":\"4003-9410-7938-2960\",\n    \"issuer\": \"john\",\n    \"itemList\": [\n        {\n            \"sku\":\"P0010\",        \n            \"quantity\": 2,\n            \"unitPrice\": 12\n        }\n    ]\n}"
+						},
+						"url": {
+							"raw": "localhost:8082/order-service/create",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"order-service",
+								"create"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "1- Test service healthy\n\n2- Test order w/ success\n\n3- Test order w/ error"
+		},
+		{
+			"name": "store",
+			"item": [
+				{
+					"name": "Order Service health Copy",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "localhost:8083/store-service/healthy",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"healthy"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get store",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "apikey",
+							"apikey": [
+								{
+									"key": "key",
+									"value": "X-API-KEY",
+									"type": "string"
+								},
+								{
+									"key": "value",
+									"value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "x-API-Key",
+								"value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9",
+								"type": "text",
+								"disabled": true
+							}
+						],
+						"url": {
+							"raw": "localhost:8083/store-service/store?code=ST-001",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"store"
+							],
+							"query": [
+								{
+									"key": "code",
+									"value": "ST-001"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get product",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "localhost:8083/store-service/product?sku=P0010",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"product"
+							],
+							"query": [
+								{
+									"key": "sku",
+									"value": "P0010"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get store inventory",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 100ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(100);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "",
+								"value": "",
+								"type": "text",
+								"disabled": true
+							}
+						],
+						"url": {
+							"raw": "localhost:8083/store-service/inventory/store?code=ST-001",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"inventory",
+								"store"
+							],
+							"query": [
+								{
+									"key": "code",
+									"value": "ST-001"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get price",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 50ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(50);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "",
+								"value": "",
+								"type": "text",
+								"disabled": true
+							}
+						],
+						"url": {
+							"raw": "localhost:8083/store-service/price?code=ST-001&sku=P0010",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"price"
+							],
+							"query": [
+								{
+									"key": "code",
+									"value": "ST-001"
+								},
+								{
+									"key": "sku",
+									"value": "P0010"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get prices",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 100ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(100);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "",
+								"value": "",
+								"type": "text",
+								"disabled": true
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "[\"P0001\",\"P0010\"]",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "localhost:8083/store-service/price/list?code=ST-001",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"price",
+								"list"
+							],
+							"query": [
+								{
+									"key": "code",
+									"value": "ST-001"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update stock",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"//Check HTTP code is 200",
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"//Check that response time is less than 20ms",
+									"pm.test(\"Response time is less than 100ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(100);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "",
+								"value": "",
+								"type": "text",
+								"disabled": true
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "[\n    {\"sku\":\"P0001\",\"storeCode\":\"ST-001\",\"quantity\":2}\n    ,{\"sku\":\"P0010\",\"storeCode\":\"ST-001\",\"quantity\":3}\n]\n",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "localhost:8083/store-service/inventory",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"store-service",
+								"inventory"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}

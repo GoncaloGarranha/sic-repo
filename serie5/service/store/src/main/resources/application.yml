@@ -1,7 +1,7 @@
 spring:
   debug: true
   datasource:
-    url: jdbc:postgresql://localhost:5432/store_service
+    url: jdbc:postgresql://localhost:5435/store_service
     username: postgres
     password: a_passwd234
     jpa:

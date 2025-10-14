@@ -24,10 +24,87 @@ SOFTWARE.
 package sic.saga.demo.payment.entity;
 
 import javax.persistence.*;
-import java.time.ZonedDateTime;
-import java.math.BigDecimal;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.Objects;
+
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+@Table(name = "payment")
 public class Payment {
 
-   //TODO
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "creditcard_id", nullable = false)
+    private CreditCard creditCard;
+
+    @Column(name = "amount", nullable = false, precision = 10, scale = 2)
+    private BigDecimal amount;
+
+    @Column(name = "issuer", nullable = false, length = 256)
+    private String issuer;
+
+    @Column(name = "transaction", nullable = false, length = 256)
+    private String transaction;
+
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "timestamptz")
+    private ZonedDateTime createdAt;
+
+    @LastModifiedDate
+    @Column(name = "updated_at", nullable = false, columnDefinition = "timestamptz")
+    private ZonedDateTime updatedAt;
+
+    // --- Constructors ---
+
+    public Payment() {}
+
+    public Payment(CreditCard creditCard, BigDecimal amount, String issuer, String transaction) {
+        this.creditCard = creditCard;
+        this.amount = amount;
+        this.issuer = issuer;
+        this.transaction = transaction;
+    }
+
+    // --- Getters & Setters ---
+
+    public Long getId() { return id; }
+
+    public CreditCard getCreditCard() { return creditCard; }
+    public void setCreditCard(CreditCard creditCard) { this.creditCard = creditCard; }
+
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
+
+    public String getIssuer() { return issuer; }
+    public void setIssuer(String issuer) { this.issuer = issuer; }
+
+    public String getTransaction() { return transaction; }
+    public void setTransaction(String transaction) { this.transaction = transaction; }
+
+    public ZonedDateTime getCreatedAt() { return createdAt; }
+    public ZonedDateTime getUpdatedAt() { return updatedAt; }
+
+    // --- equals & hashCode ---
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Payment)) return false;
+        Payment payment = (Payment) o;
+        return Objects.equals(id, payment.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
 }

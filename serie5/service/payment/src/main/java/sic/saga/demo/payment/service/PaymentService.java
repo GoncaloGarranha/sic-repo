@@ -74,9 +74,31 @@ public class PaymentService {
     * Requirements:
     *   - The card plafond is equal or higher for current month expenses
     * */
-    public Payment createPayment(String creditCard, BigDecimal amount, String issuer,String transaction ) {
-        //TODO
-        return null;
+    public Payment createPayment(String cardNumber, BigDecimal amount, String issuer,String transaction ) {
+
+        CreditCard creditCard = creditCardRepository.findByCardNumber(cardNumber);
+        if (creditCard == null) {
+            throw new PaymentException("Credit card not found: " + cardNumber);
+        }
+
+        List<Payment> payments = paymentRepository.findByCreditCard(creditCard);
+
+        BigDecimal totalThisMonth = sumAmount(payments);
+
+        if(creditCard.getPlafond().compareTo(totalThisMonth.add(amount)) < 0) {
+            throw new PaymentException("Credit card plafond exceeded for the current month");
+        }
+
+        Payment payment = new Payment(creditCard, amount, issuer, transaction);
+
+        payment.setCreatedAt(ZonedDateTime.now());
+        payment.setUpdatedAt(ZonedDateTime.now());
+
+        payment = paymentRepository.save(payment);
+
+        __logger.info("Payment created: {}", payment);
+
+        return payment;
     }
 
 }

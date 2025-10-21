@@ -93,6 +93,9 @@ public class Payment {
     public ZonedDateTime getCreatedAt() { return createdAt; }
     public ZonedDateTime getUpdatedAt() { return updatedAt; }
 
+    public void setCreatedAt(ZonedDateTime createdAt) { this.createdAt = createdAt;}
+    public void setUpdatedAt(ZonedDateTime updatedAt) { this.updatedAt = updatedAt;}
+
     // --- equals & hashCode ---
 
     @Override

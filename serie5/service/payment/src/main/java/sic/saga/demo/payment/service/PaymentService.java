@@ -101,4 +101,20 @@ public class PaymentService {
         return payment;
     }
 
+    public Payment refundPayment(String cardNumber, BigDecimal amount, String issuer, String transaction) {
+        CreditCard creditCard = creditCardRepository.findByCardNumber(cardNumber);
+        if (creditCard == null) {
+            throw new PaymentException("Credit card not found: " + cardNumber);
+        }
+
+        Payment refund = new Payment(creditCard, amount.negate(), issuer, transaction);
+        refund.setCreatedAt(ZonedDateTime.now());
+        refund.setUpdatedAt(ZonedDateTime.now());
+
+        refund = paymentRepository.save(refund);
+        __logger.info("Refund created: {}", refund);
+
+        return refund;
+    }
+
 }

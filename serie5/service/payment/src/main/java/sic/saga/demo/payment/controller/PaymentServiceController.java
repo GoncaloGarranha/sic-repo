@@ -63,6 +63,10 @@ public class PaymentServiceController {
         paymentService.createPayment(payment.getCardid(), (signal==1)?payment.getAmount():payment.getAmount().negate(), payment.getIssuer(), payment.getTransaction());
     }
 
+    private void issueRefund(PaymentMessage payment) {
+        paymentService.refundPayment(payment.getCardid(), payment.getAmount(), payment.getIssuer(), payment.getTransaction());
+    }
+
     @Operation(summary = "Handle a refund request")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successful refund operation",
@@ -75,7 +79,7 @@ public class PaymentServiceController {
 
         __logger.info("POST:refund {}", payment);
 
-        issuePayment(payment,-1);
+        issueRefund(payment);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));

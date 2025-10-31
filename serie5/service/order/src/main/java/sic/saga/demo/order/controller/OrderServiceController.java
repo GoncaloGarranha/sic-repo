@@ -25,6 +25,7 @@ package sic.saga.demo.order.controller;
 
 import sic.saga.demo.order.model.OrderMessage;
 import sic.saga.demo.common.model.Result;
+import sic.saga.demo.order.model.SagaLog;
 import sic.saga.demo.order.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -85,12 +86,12 @@ public class OrderServiceController {
     @GetMapping("/order-service/{sagaId}")
     public ResponseEntity<String> createRequest(@PathVariable String sagaId) throws Exception {
         // process the object
-        _service.getSaga(sagaId);
+        SagaLog s = _service.getSaga(sagaId);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        return new ResponseEntity<>(new ObjectMapper().writeValueAsString(res), headers, HttpStatus.OK);
+        //Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+        return new ResponseEntity<>(new ObjectMapper().writeValueAsString(s), headers, HttpStatus.OK);
     }
 
 }

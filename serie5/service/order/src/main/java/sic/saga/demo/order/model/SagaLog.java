@@ -42,9 +42,7 @@ public class SagaLog {
     @Column(name = "created_at")
     private ZonedDateTime createdAt;
 
-    public ZonedDateTime getCreatedAt() {
-        return createdAt;
-    }
+
 
     @Override
     public String toString() {
@@ -54,6 +52,10 @@ public class SagaLog {
                 ", orderInfo='" + orderInfo + '\'' +
                 ", createdAt=" + createdAt +
                 '}';
+    }
+
+    public ZonedDateTime getCreatedAt() {
+        return createdAt;
     }
 
     public void setCreatedAt(ZonedDateTime createdAt) {

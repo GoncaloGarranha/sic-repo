@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.lang.Thread.sleep;
+
 @Service
 public class OrderService {
 
@@ -45,10 +47,8 @@ public class OrderService {
     @Autowired
     private SagaLogRepository _repo;
 
-    public void doSaga(OrderMessage order) {
+    public State doSaga(OrderMessage order) {
         SagaLog saga = init(order);
-
-        // Generate a transaction ID for this payment
         String transactionId = UUID.randomUUID().toString();
 
         try {
@@ -57,7 +57,7 @@ public class OrderService {
             HttpStatus stockStatus = reserveStock(order, saga);
             if (!stockStatus.is2xxSuccessful()) {
                 saga = nextState(saga, State.ERROR);
-                return;
+                return State.ERROR;
             }
             saga = nextState(saga, State.RESERVE_STOCK);
 
@@ -66,18 +66,22 @@ public class OrderService {
                 releaseStock(order, saga);
                 saga = nextState(saga, State.RELEASE_STOCK);
                 saga = nextState(saga, State.ERROR);
-                return;
+                return State.ERROR;
             }
             saga = nextState(saga, State.PAYMENT);
 
             saga = nextState(saga, State.COMPLETE);
             __logger.info("Saga completed successfully!");
+            return State.COMPLETE;
 
         } catch (Exception e) {
             __logger.error("Unexpected error in saga: {}", e.getMessage());
             compensate(order, saga, transactionId);
+            return State.ERROR;
         }
     }
+
+
 
     public SagaLog getSaga(String sagaIdr) {
         return _repo.findById(sagaIdr).orElse(null);
@@ -86,7 +90,7 @@ public class OrderService {
     @Transactional
     public SagaLog init(OrderMessage order) {
         UUID uuid = UUID.randomUUID();
-        __logger.info("Initializing saga for order: {}", order);
+        __logger.info("Initializing saga for order: {} and id: {}", order, uuid);
 
         String orderJson = order.toString();
         State initialState = State.START;
@@ -138,7 +142,7 @@ public class OrderService {
     }
 
     public HttpStatus reserveStock(OrderMessage order, SagaLog saga) {
-        String url = "http://localhost:8082/store-service/inventory";
+        String url = "http://localhost:8083/store-service/inventory";
         List<Map<String,Object>> stockMovements = new ArrayList<>();
         for(ItemList item : order.getItemLists()) {
             stockMovements.add(Map.of(
@@ -152,7 +156,7 @@ public class OrderService {
     }
 
     public HttpStatus releaseStock(OrderMessage order, SagaLog saga) {
-        String url = "http://localhost:8082/store-service/inventory";
+        String url = "http://localhost:8083/store-service/inventory";
         List<Map<String,Object>> stockMovements = new ArrayList<>();
         for(ItemList item : order.getItemLists()) {
             stockMovements.add(Map.of(

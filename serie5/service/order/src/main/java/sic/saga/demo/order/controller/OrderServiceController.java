@@ -70,18 +70,20 @@ public class OrderServiceController {
 
 
     @PostMapping("/order-service/create")
-    public ResponseEntity<String> createRequest(@RequestBody OrderMessage order) throws Exception {
-        // process the object
-        __logger.info("POST:order {}", order);
+    public ResponseEntity<Result> createRequest(@RequestBody OrderMessage order) {
+        OrderService.State sagaResult = _service.doSaga(order);
 
-        _service.doSaga(order);
+        HttpStatus status = (sagaResult == OrderService.State.COMPLETE) ? HttpStatus.CREATED : HttpStatus.CONFLICT;
 
+        Result res = new Result(
+                sagaResult.name(),
+                LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        );
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        return new ResponseEntity<>(new ObjectMapper().writeValueAsString(res), headers, HttpStatus.OK);
+        return ResponseEntity.status(status).body(res);
     }
+
+
 
     @GetMapping("/order-service/{sagaId}")
     public ResponseEntity<String> createRequest(@PathVariable String sagaId) throws Exception {

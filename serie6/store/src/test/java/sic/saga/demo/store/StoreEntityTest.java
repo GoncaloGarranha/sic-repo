@@ -7,6 +7,8 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import javax.persistence.EntityManager;
+import javax.persistence.PersistenceException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -85,6 +87,8 @@ class StoreEntityTest {
     Store s = generateBaseStore();
     Store s2 = generateBaseStore();
 
+
+
     // when
     entityManager.persist(s);
     assertThrows(
@@ -117,5 +121,64 @@ class StoreEntityTest {
     assertThat(i).isNotEqualTo(i2);
 
   }
+
+  @Test
+  void testCreatedAtDoesNotChangeOnUpdate() {
+    // given
+    Store s = generateBaseStore();
+    entityManager.persist(s);
+    entityManager.flush();
+
+    Instant createdAtBefore = s.getCreatedAt();
+
+    // when — update normal
+    s.setName("updated");
+    try { Thread.sleep(1000); } catch (InterruptedException e) {}
+    entityManager.flush();
+    entityManager.refresh(s);
+
+    Instant createdAtAfter = s.getCreatedAt();
+
+    // then
+    assertThat(createdAtAfter).isEqualTo(createdAtBefore);
+  }
+
+  @Test
+  void testNameCannotBeNull() {
+    // given
+    Store s = generateBaseStore();
+    entityManager.persist(s);
+    entityManager.flush();
+
+    // when
+    s.setName(null);
+
+    // then
+    assertThrows(
+            PersistenceException.class,
+            () -> entityManager.flush()
+    );
+  }
+
+  @Test
+  void testDefaultTimezoneIsSetWhenUsingEmptyConstructor() {
+    // given
+    Store s = new Store();
+    s.setCode("T100");
+    s.setName("Test Store");
+
+
+    // when
+    entityManager.persist(s);
+    entityManager.flush();
+    entityManager.clear();
+
+    Store found = entityManager.find(Store.class, s.getId());
+
+    // then
+    assertThat(found).isNotNull();
+    assertThat(found.getTimezone()).isEqualTo("Europe/Lisbon");
+  }
+
 
 }

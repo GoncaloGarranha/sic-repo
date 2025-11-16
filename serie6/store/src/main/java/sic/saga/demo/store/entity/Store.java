@@ -71,7 +71,7 @@ public class Store {
 
     public boolean equals(Object object) {
         if (!(object instanceof Store)) return false;
-        if (!super.equals(object)) return false;
+        //if (!super.equals(object)) return false;
         Store store = (Store) object;
         return java.util.Objects.equals(id, store.id) && java.util.Objects.equals(createdAt, store.createdAt) && java.util.Objects.equals(updatedAt, store.updatedAt);
     }
@@ -139,6 +139,7 @@ public class Store {
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = true, updatable = false, columnDefinition = "timestamptz")
+    @Generated(GenerationTime.ALWAYS)
     private Instant updatedAt;
     
 }

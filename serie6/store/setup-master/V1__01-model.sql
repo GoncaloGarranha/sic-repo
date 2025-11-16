@@ -64,6 +64,11 @@ RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN
   RETURN NEW; 
 END $$;
 
+DROP TRIGGER IF EXISTS trg_touch_stores ON retail.stores;
+CREATE TRIGGER trg_touch_stores
+BEFORE UPDATE ON retail.stores
+FOR EACH ROW EXECUTE FUNCTION retail.touch_updated_at();
+
 DROP TRIGGER IF EXISTS trg_touch_products ON retail.products;
 CREATE TRIGGER trg_touch_products
 BEFORE UPDATE ON retail.products

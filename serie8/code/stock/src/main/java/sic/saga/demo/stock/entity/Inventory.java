@@ -34,13 +34,13 @@ public class Inventory {
     private InventoryId id;
 
     @MapsId("storeId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.MERGE)
     @JoinColumn(name = "store_id", nullable = false,
             foreignKey = @ForeignKey(name = "inventory_store_id_fkey"))
     private Store store;
 
     @MapsId("productId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.MERGE)
     @JoinColumn(name = "product_id", nullable = false,
             foreignKey = @ForeignKey(name = "inventory_product_id_fkey"))
     private Product product;
@@ -52,19 +52,20 @@ public class Inventory {
     private BigDecimal safetyStock = BigDecimal.ZERO;
 
     public Inventory(Store store, Product product, BigDecimal qtyOnHand, BigDecimal safetyStock) {
-        this.store = store;
-        this.product = product;
-        this.qtyOnHand = qtyOnHand;
-        this.safetyStock = safetyStock;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
+        this.product = product != null ? new Product(product) : null; // Defensive copy
+        this.qtyOnHand = qtyOnHand != null ? qtyOnHand : BigDecimal.ZERO;
+        this.safetyStock = safetyStock != null ? safetyStock : BigDecimal.ZERO;
+        this.id = new InventoryId(this.store.getId(), this.product.getId());
     }
     public Inventory(){}
     
     public Store getStore() {
-        return store;
+        return store != null ? new Store(store) : null; // Defensive copy
     }
 
     public Product getProduct() {
-        return product;
+        return product != null ? new Product(product) : null; // Defensive copy
     }
 
     public BigDecimal getQtyOnHand() {
@@ -76,11 +77,11 @@ public class Inventory {
     }
 
     public void setStore(Store store) {
-        this.store = store;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
     }
 
     public void setProduct(Product product) {
-        this.product = product;
+        this.product = product != null ? new Product(product) : null; // Defensive copy
     }
 
     public void setQtyOnHand(BigDecimal qtyOnHand) {

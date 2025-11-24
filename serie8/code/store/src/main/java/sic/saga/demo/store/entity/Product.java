@@ -69,6 +69,15 @@ public class Product {
         this.active = active;
     }
 
+    public Product(Product other) {
+        if (other != null) {
+            this.id = other.id;
+            this.name = other.name;
+            this.description = other.description;
+            this.active = other.active;
+        }
+    }
+
     public Long getId() {
         return id;
     }

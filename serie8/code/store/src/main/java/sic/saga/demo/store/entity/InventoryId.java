@@ -33,6 +33,8 @@ public class InventoryId implements Serializable {
     private Long storeId;
     private Long productId;
 
+    private static final long serialVersionUID = 1L;
+
     public InventoryId() {}
     public InventoryId(Long storeId, Long productId) {
         this.storeId = storeId; this.productId = productId;

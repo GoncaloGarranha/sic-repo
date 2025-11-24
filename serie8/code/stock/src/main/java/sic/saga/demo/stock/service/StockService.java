@@ -80,12 +80,12 @@ public class StockService {
         if (i != null && i.getQtyOnHand().compareTo(qnt) >= 0) {
             // subtract source
             i.setQtyOnHand(i.getQtyOnHand().subtract(qnt));
-            i = _irepo.save(i);
+            _irepo.save(i);
 
             // add on destiny
             Inventory idst = _irepo.findByStoreAndProduct(des, p);
             idst.setQtyOnHand(idst.getQtyOnHand().add(qnt));
-            idst = _irepo.save(idst);
+            _irepo.save(idst);
 
             // create the stock movements
             StockMovement m = new StockMovement(src, p, qnt.negate(), reason);

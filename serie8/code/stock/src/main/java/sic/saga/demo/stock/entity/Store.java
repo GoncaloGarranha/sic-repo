@@ -44,6 +44,20 @@ public class Store {
         this.phone = phone;
         this.timezone = timezone;
     }
+
+    public Store(Store other) {
+        if (other != null) {
+            this.id = other.id;
+            this.code = other.code;
+            this.name = other.name;
+            this.address = other.address;
+            this.phone = other.phone;
+            this.timezone = other.timezone;
+            this.createdAt = other.createdAt;
+            this.updatedAt = other.updatedAt;
+        }
+    }
+
     public Store(){ updatedAt=Instant.now();}
 
     @Id
@@ -70,9 +84,16 @@ public class Store {
 
     @Override public boolean equals(Object object) {
         if (!(object instanceof Store)) return false;
-        if (!super.equals(object)) return false;
+        //if (!super.equals(object)) return false;
         Store store = (Store) object;
-        return java.util.Objects.equals(id, store.id) && java.util.Objects.equals(createdAt, store.createdAt) && java.util.Objects.equals(updatedAt, store.updatedAt);
+        return java.util.Objects.equals(id, store.id) &&
+                java.util.Objects.equals(createdAt, store.createdAt) &&
+                java.util.Objects.equals(updatedAt, store.updatedAt);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(id);
     }
 
     public void setName(String name) {

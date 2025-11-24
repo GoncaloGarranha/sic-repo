@@ -90,7 +90,7 @@ public class StoreServiceController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @GetMapping("/store-service/store")
-    public ResponseEntity<String> storeRequest(@RequestParam String code) throws Exception {
+    public ResponseEntity<String> storeRequest(@RequestParam String code) throws JsonProcessingException {
         __logger.info("GET:store {}", code);
         return getJSONResponseEntity(storeService.getStore(code));
     }
@@ -103,7 +103,7 @@ public class StoreServiceController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @GetMapping("/store-service/product")
-    public ResponseEntity<String> productRequest(@RequestParam String sku) throws Exception {
+    public ResponseEntity<String> productRequest(@RequestParam String sku) throws JsonProcessingException {
         __logger.info("GET:product {}", sku);
         return getJSONResponseEntity(storeService.getProduct(sku));
     }
@@ -116,7 +116,7 @@ public class StoreServiceController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @GetMapping("/store-service/inventory/store")
-    public ResponseEntity<String> inventoryStoreRequest(@RequestParam String code) throws Exception {
+    public ResponseEntity<String> inventoryStoreRequest(@RequestParam String code) throws JsonProcessingException {
         __logger.info("GET:store {} inventory ", code);
 
         Store s = storeService.getStore(code);
@@ -134,7 +134,7 @@ public class StoreServiceController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @GetMapping("/store-service/price")
-    public ResponseEntity<String> priceProductStore(@RequestParam String code, @RequestParam String sku) throws Exception {
+    public ResponseEntity<String> priceProductStore(@RequestParam String code, @RequestParam String sku) throws JsonProcessingException {
         __logger.info("GET:price of product {} in store {}", sku, code);
         return getJSONResponseEntity(getPrice(code, sku));
     }
@@ -147,7 +147,7 @@ public class StoreServiceController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @PostMapping("/store-service/price/list")
-    public ResponseEntity<String> priceListRequest(@RequestBody List<String> skus, @RequestParam String code) throws Exception {
+    public ResponseEntity<String> priceListRequest(@RequestBody List<String> skus, @RequestParam String code) throws JsonProcessingException {
         __logger.info("POST:products prices {}", skus);
 
         List<Price> lp = new ArrayList<>(skus.size());

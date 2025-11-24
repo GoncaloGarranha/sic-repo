@@ -106,6 +106,7 @@ class ProductEntityTest {
     Product o = generateBaseProduct();
     Product o1 = generateBaseProduct();
 
+
     // then
      assertThat(o1).isEqualTo(o);
      assertThat(o1.hashCode()).isEqualTo(o.hashCode());

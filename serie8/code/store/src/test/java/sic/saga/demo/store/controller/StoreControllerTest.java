@@ -28,6 +28,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -98,12 +99,123 @@ public class StoreControllerTest {
   @Test 
   void storeRequestS1() throws Exception {
     // GET /store-service/store
-    mvc.perform(get("/store-service/store?code={}")
+    mvc.perform(get("/store-service/store?code={}").header(apiKeyHeader, apiKey)
        .param("code","ST-001"))
        .andExpect(status().isOk());
   }
-     
-  //TODO
 
-  
+  @Test
+  void storeRequest_valid() throws Exception {
+    mvc.perform(get("/store-service/store")
+                    .header(apiKeyHeader, apiKey)
+                    .param("code", "ST-001"))
+            .andExpect(status().isOk());
+  }
+
+  @Test
+  void storeRequest_missingParam() throws Exception {
+    mvc.perform(get("/store-service/store"))
+            .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void storeRequest_unauthorized() throws Exception {
+    mvc.perform(get("/store-service/store")
+                    .param("code", "ST-001"))
+            .andExpect(status().isUnauthorized());
+  }
+
+
+  @Test
+  void productRequest_valid() throws Exception {
+    mvc.perform(get("/store-service/product")
+                    .header(apiKeyHeader, apiKey)
+                    .param("sku", "PRD-001"))
+            .andExpect(status().isOk());
+  }
+
+  @Test
+  void productRequest_missingParam() throws Exception {
+    mvc.perform(get("/store-service/product"))
+            .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void productRequest_unauthorized() throws Exception {
+    mvc.perform(get("/store-service/product")
+                    .param("sku", "PRD-001"))
+            .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void inventoryRequest_valid() throws Exception {
+    mvc.perform(get("/store-service/inventory/store")
+                    .header(apiKeyHeader, apiKey)
+                    .param("code", "ST-001"))
+            .andExpect(status().isOk());
+  }
+
+  @Test
+  void inventoryRequest_missingParam() throws Exception {
+    mvc.perform(get("/store-service/inventory/store"))
+            .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void inventoryRequest_unauthorized() throws Exception {
+    mvc.perform(get("/store-service/inventory/store")
+                    .param("code", "ST-001"))
+            .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void priceRequest_valid() throws Exception {
+    mvc.perform(get("/store-service/price")
+                    .header(apiKeyHeader, apiKey)
+                    .param("code", "ST-001")
+                    .param("sku", "P0001"))
+            .andExpect(status().isOk());
+  }
+
+  @Test
+  void priceRequest_missingParams() throws Exception {
+    mvc.perform(get("/store-service/price"))
+            .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void priceRequest_unauthorized() throws Exception {
+    mvc.perform(get("/store-service/price")
+                    .param("code", "ST-001")
+                    .param("sku", "PRD-001"))
+            .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void priceListRequest_valid() throws Exception {
+    mvc.perform(post("/store-service/price/list")
+                    .header(apiKeyHeader, apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .param("code", "ST-001")
+                    .content("[\"P0001\", \"P0002\"]"))
+            .andExpect(status().isOk());
+  }
+
+  @Test
+  void priceListRequest_missingBodyOrParam() throws Exception {
+    mvc.perform(post("/store-service/price/list")
+                    .header(apiKeyHeader, apiKey)
+                    .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().is4xxClientError());
+  }
+
+  @Test
+  void priceListRequest_unauthorized() throws Exception {
+    mvc.perform(post("/store-service/price/list")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .param("code", "ST-001")
+                    .content("[\"PRD-001\"]"))
+            .andExpect(status().isUnauthorized());
+  }
+
 }

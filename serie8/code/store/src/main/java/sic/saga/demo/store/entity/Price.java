@@ -73,8 +73,8 @@ public class Price {
     }
 
     public Price(Product product, Store store, BigDecimal amount, String effective) {
-        this.product = product;
-        this.store = store;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
+        this.product = product != null ? new Product(product) : null; // Defensive copy
         this.amount = amount;
         this.effective = effective;
     }
@@ -84,12 +84,12 @@ public class Price {
         return id;
     }
 
-    public Product getProduct() {
-        return product;
+    public Store getStore() {
+        return store != null ? new Store(store) : null; // Defensive copy
     }
 
-    public Store getStore() {
-        return store;
+    public Product getProduct() {
+        return product != null ? new Product(product) : null; // Defensive copy
     }
 
     public BigDecimal getAmount() {
@@ -100,12 +100,12 @@ public class Price {
         return effective;
     }
 
-    public void setProduct(Product product) {
-        this.product = product;
+    public void setStore(Store store) {
+        this.store = store != null ? new Store(store) : null; // Defensive copy
     }
 
-    public void setStore(Store store) {
-        this.store = store;
+    public void setProduct(Product product) {
+        this.product = product != null ? new Product(product) : null; // Defensive copy
     }
 
     public void setAmount(BigDecimal amount) {

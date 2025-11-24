@@ -34,11 +34,11 @@ public class StockMovement {
     @Column(name = "movement_id")
     private Long movementId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "store_id", nullable = false)
     private Store store;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
@@ -52,11 +52,13 @@ public class StockMovement {
     public StockMovement() {}
 
     public StockMovement(Store store, Product product, BigDecimal qtyDelta, String reason) {
-        this.store = store;
-        this.product = product;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
+        this.product = product != null ? new Product(product) : null; // Defensive copy
         this.qtyDelta = qtyDelta;
         this.reason = reason;
     }
+
+
 
     // --- Getters and Setters ---
     public Long getMovementId() {
@@ -68,19 +70,19 @@ public class StockMovement {
     }
 
     public Store getStore() {
-        return store;
+        return store != null ? new Store(store) : null; // Defensive copy
     }
 
     public void setStore(Store store) {
-        this.store = store;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
     }
 
     public Product getProduct() {
-        return product;
+        return product != null ? new Product(product) : null; // Defensive copy
     }
 
     public void setProduct(Product product) {
-        this.product = product;
+        this.product = product != null ? new Product(product) : null; // Defensive copy
     }
 
     public BigDecimal getQtyDelta() {

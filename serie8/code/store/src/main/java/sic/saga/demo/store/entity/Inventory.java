@@ -61,18 +61,19 @@ public class Inventory {
     private Instant updatedAt;
 
     public Inventory(Store store, Product product, BigDecimal qtyOnHand, BigDecimal safetyStock) {
-        this.store = store;
-        this.product = product;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
+        this.product = product != null ? new Product(product) : null; // Defensive copy
         this.qtyOnHand = qtyOnHand;
         this.safetyStock = safetyStock;
     }
     public Inventory(){}
+
     public Store getStore() {
-        return store;
+        return store != null ? new Store(store) : null; // Defensive copy
     }
 
     public Product getProduct() {
-        return product;
+        return product != null ? new Product(product) : null; // Defensive copy
     }
 
     public BigDecimal getQtyOnHand() {
@@ -84,11 +85,11 @@ public class Inventory {
     }
 
     public void setStore(Store store) {
-        this.store = store;
+        this.store = store != null ? new Store(store) : null; // Defensive copy
     }
 
     public void setProduct(Product product) {
-        this.product = product;
+        this.product = product != null ? new Product(product) : null; // Defensive copy
     }
 
     public void setQtyOnHand(BigDecimal qtyOnHand) {

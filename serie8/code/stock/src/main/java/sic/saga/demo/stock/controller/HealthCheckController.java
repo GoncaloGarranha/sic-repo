@@ -26,6 +26,7 @@ package sic.saga.demo.stock.controller;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -46,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 public class HealthCheckController {
 
     @GetMapping
-    public ResponseEntity<String> healthCheck() throws Exception {
+    public ResponseEntity<String> healthCheck() throws JsonProcessingException {
         log.info("Stock health check called. Status OK.");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

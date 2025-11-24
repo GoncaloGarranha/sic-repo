@@ -29,6 +29,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/store-service/healthy")
 public class HealthCheckController {
@@ -36,8 +40,11 @@ public class HealthCheckController {
     private Logger __logger = LoggerFactory.getLogger(getClass());
 
     @GetMapping
-    public void healthCheck() {
+    public Map<String, Object> healthCheck() {
         __logger.info("Store health check called. Status OK.");
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "Success");
+        response.put("datetime", LocalDateTime.now());
+        return response;
     }
-
 }

@@ -74,7 +74,7 @@ public class StockServiceController {
             @ApiResponse(responseCode = "400", description = "Bad request")
     })
     @GetMapping("/stock-service/inventory/product")
-    public ResponseEntity<String> productInventoryRequest(@PathVariable String productsku) throws Exception {
+    public ResponseEntity<String> productInventoryRequest(@PathVariable String productsku) throws JsonProcessingException {
         // process the object
         log.info("GET:inventory/product {}", productsku);       
         return getJSONResponseEntity(_service.inventoryBySKU(productsku));
@@ -88,7 +88,11 @@ public class StockServiceController {
             @ApiResponse(responseCode = "400", description = "Bad request")
     })
     @GetMapping("/order-service/inventory/move")
-    public ResponseEntity<String> createRequest(@RequestParam String sourceStoreCode, @RequestParam String destinStoreCode, @RequestParam String sku, @RequestParam Double quantity, @RequestParam String reason ) throws Exception {
+    public ResponseEntity<String> createRequest(@RequestParam String sourceStoreCode,
+                                                @RequestParam String destinStoreCode,
+                                                @RequestParam String sku,
+                                                @RequestParam Double quantity,
+                                                @RequestParam String reason ) throws JsonProcessingException {
        
         log.info("/order-service/inventory/move");  
         _service.stockMovement(sourceStoreCode, destinStoreCode, sku, quantity, reason);

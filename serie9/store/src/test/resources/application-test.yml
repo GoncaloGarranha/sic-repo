@@ -1,0 +1,24 @@
+spring:
+  flyway:
+    enabled: true
+    locations: 
+      - filesystem:./setup-master         #relative to the MODULE root
+    schemas:  
+      - retail
+    default-schema: retail
+  datasource:
+    url: jdbc:postgresql://localhost:5432/store_service
+    username: postgres
+    password: a_passwd234
+    #initialization-mode:always
+    #schema:filesystem:/Users/datia/Data/Clouds/PersonalDrive/Isel/Aulas/SIC/2025-2026/04-Series/M4/code/service/store/setup-master/01-model.sql
+    #data: filesystem:/Users/datia/Data/Clouds/PersonalDrive/Isel/Aulas/SIC/2025-2026/04-Series/M4/code/service/store/setup-master/02-populate.sql
+    jpa:
+      properties:
+        hibernate:
+            dialect: org.hibernate.dialect.PostgreSQLDialect
+            ddl-auto: none                       # flyway creates tables
+            defer-datasource-initialization: true
+app:
+  api-key: NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9
+  api-key-header: X-API-KEY

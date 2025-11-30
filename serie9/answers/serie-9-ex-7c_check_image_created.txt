@@ -1,0 +1,19 @@
+7
+(c) Run the following command mvn clean package jib:dockerBuild and check in docker
+the created image.
+
+The iamge was created with success:
+
+[INFO] Container entrypoint set to [java, -cp, /app/resources:/app/classes:/app/libs/*, sic.saga.demo.store.App]
+[INFO] 
+[INFO] Built image to Docker daemon as sic/store-service:1.0.0
+[INFO] Executing tasks:
+[INFO] [==============================] 100.0% complete
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:09 min
+[INFO] Finished at: 2025-11-30T16:00:06Z
+[INFO] ------------------------------------------------------------------------
+

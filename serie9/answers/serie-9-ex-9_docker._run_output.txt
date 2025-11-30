@@ -1,0 +1,56 @@
+
+9. Run the docker compose and see the outcome. Justify.
+
+
+Aqui vai uma resposta **clara, objetiva e bem justificada** com base na imagem que mostrou, ideal para um relatório ou entrega de trabalho:
+
+---
+
+# ✅ **Resposta: Run the docker compose and see the outcome. Justify.**
+
+Ao executar o `docker compose up -d`, o resultado mostrado indica que todos os serviços foram criados e inicializados com sucesso:
+
+* A *network* `store_default` foi criada.
+* O container da base de dados (`store_db`) atingiu o estado **Healthy**.
+* O serviço `store_service` iniciou apenas **depois** do estado saudável do banco.
+
+Isto confirma que:
+
+### ✔ 1. O healthcheck do PostgreSQL está a funcionar corretamente
+
+O container da base de dados só atingiu o estado **Healthy** após aproximadamente **43 segundos**, o que é normal devido:
+
+* à inicialização interna do PostgreSQL,
+* execução de scripts em `/docker-entrypoint-initdb.d`,
+* carregamento de configurações personalizadas.
+
+Isto prova que os valores do healthcheck (`interval: 10s`, `retries: 5`) permitiram ao sistema esperar o tempo necessário até o PostgreSQL estar pronto.
+
+---
+
+### ✔ 2. A diretiva `depends_on` com `condition: service_healthy` funcionou
+
+O serviço `store_service` só arrancou **depois** do `store_db` estar marcado como *Healthy*.
+Isto garante que a aplicação não tenta conectar-se ao PostgreSQL enquanto este ainda não está operacional, evitando erros comuns como:
+
+* *Connection refused*
+* *Database not ready*
+* *Timeout during startup*
+
+---
+
+### ✔ 3. O resultado confirma que a configuração Docker está correta
+
+O comportamento observado corresponde exatamente ao pretendido:
+
+* rede criada,
+* base de dados inicializada e confirmada saudável,
+* serviço de store iniciado em segurança.
+
+Ou seja, a execução confirma que:
+
+➡️ **A configuração está funcional, robusta e corretamente encadeada.**
+
+---
+
+Se quiser, posso escrever esta justificação em versão curta, muito curta ou ainda mais formal.

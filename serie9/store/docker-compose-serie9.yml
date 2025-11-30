@@ -1,0 +1,40 @@
+version: '3.9'
+
+services:
+  database:
+    image: postgres:15
+    container_name: store_db
+    restart: always
+    ports:
+      - "127.0.0.1:5432:5432"
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - ./data:/var/lib/postgresql/data
+      - ./my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./setup-master:/docker-entrypoint-initdb.d
+    environment:
+      POSTGRES_PASSWORD: a_passwd234
+      POSTGRES_DB: store_service
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  store-service:
+    image: store-service:latest     # Replace with your image name
+    container_name: store_service
+    restart: always
+
+    depends_on:
+      database:
+        condition: service_healthy
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/store_service
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: a_passwd234

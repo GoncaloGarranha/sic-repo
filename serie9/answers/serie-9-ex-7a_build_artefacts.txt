@@ -1,0 +1,4 @@
+7. Build an image inside mvn using the jib-maven-plugin:
+(a) What is the advantage of using this plugin?
+
+The advantage of this plugin, is that it simplifies the containerization since with it, we don’t need to write a dockerfile.

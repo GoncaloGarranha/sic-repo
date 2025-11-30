@@ -1,0 +1,53 @@
+The solution is a multi-module maven project. In your opinion what should be their unit of de-
+ployment: a) A whole docker image that containerize the service? b) a docker image per module?
+Explain your rational, the advantages and disadvantages.
+
+
+Here’s a polished, ready-to-send version of your answer:
+
+---
+
+For a **multi-module Maven project**, the unit of deployment can be either:
+
+**A) A single Docker image for the whole service**
+
+* **Rationale:** All modules are packaged together into one container.
+* **Advantages:**
+
+  1. Simplified deployment: only one image to build and deploy.
+  2. Consistency: all modules run together, avoiding version mismatches.
+  3. Easier orchestration: no inter-container networking required.
+  4. Faster startup for smaller projects.
+* **Disadvantages:**
+
+  1. Tight coupling: any change requires rebuilding and redeploying the entire image.
+  2. Limited scalability: modules cannot scale independently.
+  3. Slower CI/CD for larger projects.
+  4. Reduced fault isolation: a failure in one module can affect the whole service.
+
+**B) A Docker image per module**
+
+* **Rationale:** Each module is packaged and deployed independently.
+* **Advantages:**
+
+  1. Independent deployment: modules can be updated separately.
+  2. Better scalability: scale modules based on load.
+  3. Aligns with microservices principles: encourages modular design.
+  4. Improved fault isolation: a failing module does not impact others.
+  5. Faster CI/CD for individual modules.
+* **Disadvantages:**
+
+  1. Increased operational complexity: requires service discovery, networking, and configuration.
+  2. More images to manage: versioning and registries become more complex.
+  3. Potential performance overhead due to inter-module communication.
+
+**Recommendation:**
+
+* Use **Option A** if modules are tightly coupled and always deployed together.
+* Use **Option B** if modules are loosely coupled or represent independently deployable functionality.
+
+**Rule of thumb:** Only create a Docker image per module if the module represents a separate service or logical deployment unit, not just because it’s a Maven module.
+
+---
+
+If you want, I can also make this into a **concise 5–6 line version** suitable for quick submission. Do you want me to do that?

@@ -1,0 +1,201 @@
+package sic.saga.demo.order.service;
+
+import org.springframework.http.HttpStatus;
+import sic.saga.demo.order.model.ItemList;
+import sic.saga.demo.order.model.OrderMessage;
+import sic.saga.demo.order.model.SagaLog;
+import sic.saga.demo.order.repository.SagaLogRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static java.lang.Thread.sleep;
+
+@Service
+public class OrderService {
+
+    private Logger __logger = LoggerFactory.getLogger(getClass());
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public enum State {
+        START(1),
+        RESERVE_STOCK(2),
+        PAYMENT(3),
+        COMPLETE(4),
+        RELEASE_STOCK(5),
+        REFUND(6),
+        ERROR(0);
+
+        private final int value;
+        State(int val) { this.value = val; }
+        public int getValue() { return value; }
+    }
+
+    @Autowired
+    private SagaLogRepository _repo;
+
+    public State doSaga(OrderMessage order) {
+        SagaLog saga = init(order);
+        String transactionId = UUID.randomUUID().toString();
+
+        try {
+            saga = nextState(saga, State.START);
+
+            HttpStatus stockStatus = reserveStock(order, saga);
+            if (!stockStatus.is2xxSuccessful()) {
+                saga = nextState(saga, State.ERROR);
+                return State.ERROR;
+            }
+            saga = nextState(saga, State.RESERVE_STOCK);
+
+            HttpStatus payStatus = pay(order, transactionId, saga);
+            if (!payStatus.is2xxSuccessful()) {
+                releaseStock(order, saga);
+                saga = nextState(saga, State.RELEASE_STOCK);
+                saga = nextState(saga, State.ERROR);
+                return State.ERROR;
+            }
+            saga = nextState(saga, State.PAYMENT);
+
+            saga = nextState(saga, State.COMPLETE);
+            __logger.info("Saga completed successfully!");
+            return State.COMPLETE;
+
+        } catch (Exception e) {
+            __logger.error("Unexpected error in saga: {}", e.getMessage());
+            compensate(order, saga, transactionId);
+            return State.ERROR;
+        }
+    }
+
+
+
+    public SagaLog getSaga(String sagaIdr) {
+        return _repo.findById(sagaIdr).orElse(null);
+    }
+
+    @Transactional
+    public SagaLog init(OrderMessage order) {
+        UUID uuid = UUID.randomUUID();
+        __logger.info("Initializing saga for order: {} and id: {}", order, uuid);
+
+        String orderJson = order.toString();
+        State initialState = State.START;
+        SagaLog saga = new SagaLog(uuid.toString(), initialState.getValue(), orderJson);
+
+        _repo.saveAndFlush(saga);
+        return saga;
+    }
+
+    @Transactional
+    public SagaLog nextState(SagaLog saga, State next) {
+        saga.setState(next.getValue());
+        _repo.saveAndFlush(saga);
+        __logger.info("[Saga {}] Transitioned to state {}", saga.getId(), next);
+        return saga;
+    }
+
+    @Transactional
+    public void compensate(OrderMessage order, SagaLog saga, String tid) {
+        __logger.warn("[Saga {}] Compensating saga for order", saga.getId());
+        saga = compensatePayment(order, saga, tid);
+        saga = compensateStock(order, saga);
+        saga = nextState(saga, State.ERROR);
+    }
+
+    private SagaLog compensatePayment(OrderMessage order, SagaLog saga, String tid) {
+        refund(order, tid, saga);
+        return nextState(saga, State.REFUND);
+    }
+
+    private SagaLog compensateStock(OrderMessage order, SagaLog saga) {
+        releaseStock(order, saga);
+        return nextState(saga, State.RELEASE_STOCK);
+    }
+
+    private HttpStatus postJson(String url, Object body) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("x-API-Key", "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9");
+            HttpEntity<Object> entity = new HttpEntity<>(body, headers);
+
+            ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+            return response.getStatusCode();
+        } catch (Exception e) {
+            __logger.error("Error calling {} with body {}: {}", url, body, e.getMessage());
+            return HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+    }
+
+    public HttpStatus reserveStock(OrderMessage order, SagaLog saga) {
+        String url = "http://localhost:8083/store-service/inventory";
+        List<Map<String,Object>> stockMovements = new ArrayList<>();
+        for(ItemList item : order.getItemLists()) {
+            stockMovements.add(Map.of(
+                    "sku", item.getSku(),
+                    "storeCode", "ST-001",
+                    "quantity", -item.getQuantity() // negative = reserve
+            ));
+        }
+        __logger.info("[Saga {}] Reserving stock for {} items", saga.getId(), stockMovements.size());
+        return postJson(url, stockMovements);
+    }
+
+    public HttpStatus releaseStock(OrderMessage order, SagaLog saga) {
+        String url = "http://localhost:8083/store-service/inventory";
+        List<Map<String,Object>> stockMovements = new ArrayList<>();
+        for(ItemList item : order.getItemLists()) {
+            stockMovements.add(Map.of(
+                    "sku", item.getSku(),
+                    "storeCode", "ST-001",
+                    "quantity", item.getQuantity() // positive = release
+            ));
+        }
+        __logger.info("[Saga {}] Releasing stock for {} items", saga.getId(), stockMovements.size());
+        return postJson(url, stockMovements);
+    }
+
+    private BigDecimal getTotal(OrderMessage order) {
+        return order.getItemLists().stream()
+                .map(i -> BigDecimal.valueOf(i.getQuantity()).multiply(BigDecimal.valueOf(i.getUnitPrice())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public HttpStatus pay(OrderMessage order, String tid, SagaLog saga) {
+        String url = "http://localhost:8081/payment-service/pay";
+        Map<String,Object> payment = Map.of(
+                "cardid", order.getCardid(),
+                "amount", getTotal(order),
+                "issuer", order.getIssuer(),
+                "transaction", tid
+        );
+        __logger.info("[Saga {}] Processing payment of {} for order", saga.getId(), getTotal(order));
+        return postJson(url, payment);
+    }
+
+    public HttpStatus refund(OrderMessage order, String tid, SagaLog saga) {
+        String url = "http://localhost:8081/payment-service/refund";
+        Map<String,Object> refund = Map.of(
+                "cardid", order.getCardid(),
+                "amount", getTotal(order),
+                "issuer", order.getIssuer(),
+                "transaction", tid
+        );
+        __logger.info("[Saga {}] Refunding payment of {} for order", saga.getId(), getTotal(order));
+        return postJson(url, refund);
+    }
+}

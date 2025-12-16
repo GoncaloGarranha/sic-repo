@@ -57,7 +57,7 @@ public class Product {
 
     @Column(name = "updated_at", nullable = false, columnDefinition = "timestamptz")
     @Generated(GenerationTime.ALWAYS)
-    private Instant updatedAt;
+    private OffsetDateTime updatedAt;
 
     public Product(String sku, String name, String description, boolean active) {
         this.sku = sku;
@@ -119,7 +119,7 @@ public class Product {
         return createdAt;
     }
 
-    public Instant getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 

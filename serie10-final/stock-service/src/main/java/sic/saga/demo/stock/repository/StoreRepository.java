@@ -27,6 +27,8 @@ package sic.saga.demo.stock.repository;
 import sic.saga.demo.stock.entity.Store;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
+
 public interface StoreRepository extends JpaRepository<Store, Long> {
-    Store findByCode(String code);
+    Optional<Store> findByCode(String code);
 }

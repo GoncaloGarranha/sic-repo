@@ -34,22 +34,22 @@ public class Inventory {
     private InventoryId id;
 
     @MapsId("storeId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.MERGE)
-    @JoinColumn(name = "store_id", nullable = false,
-            foreignKey = @ForeignKey(name = "inventory_store_id_fkey"))
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "store_id", nullable = false)
     private Store store;
 
     @MapsId("productId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.MERGE)
-    @JoinColumn(name = "product_id", nullable = false,
-            foreignKey = @ForeignKey(name = "inventory_product_id_fkey"))
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
     @Column(name = "qty_on_hand", nullable = false, precision = 12, scale = 3)
-    private BigDecimal qtyOnHand = BigDecimal.ZERO;
+    private BigDecimal qtyOnHand;
 
     @Column(name = "safety_stock", nullable = false, precision = 12, scale = 3)
-    private BigDecimal safetyStock = BigDecimal.ZERO;
+    private BigDecimal safetyStock;
+
+    protected Inventory() {} // JPA
 
     public Inventory(Store store, Product product, BigDecimal qtyOnHand, BigDecimal safetyStock) {
         this.store = store != null ? new Store(store) : null; // Defensive copy
@@ -58,23 +58,16 @@ public class Inventory {
         this.safetyStock = safetyStock != null ? safetyStock : BigDecimal.ZERO;
         this.id = new InventoryId(this.store.getId(), this.product.getId());
     }
-    public Inventory(){}
-    
-    public Store getStore() {
-        return store != null ? new Store(store) : null; // Defensive copy
+
+    public Inventory(InventoryId id, BigDecimal qtyOnHand) {
+        this.id = id;
+        this.qtyOnHand = qtyOnHand;
     }
 
-    public Product getProduct() {
-        return product != null ? new Product(product) : null; // Defensive copy
-    }
-
-    public BigDecimal getQtyOnHand() {
-        return qtyOnHand;
-    }
-
-    public BigDecimal getSafetyStock() {
-        return safetyStock;
-    }
+    public Store getStore() { return store; }
+    public Product getProduct() { return product; }
+    public BigDecimal getQtyOnHand() { return qtyOnHand; }
+    public BigDecimal getSafetyStock() { return safetyStock; }
 
     public void setStore(Store store) {
         this.store = store != null ? new Store(store) : null; // Defensive copy

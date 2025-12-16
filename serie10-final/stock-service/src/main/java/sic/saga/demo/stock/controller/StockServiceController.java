@@ -23,6 +23,11 @@ SOFTWARE.
 */
 package sic.saga.demo.stock.controller;
 
+import sic.saga.demo.stock.dto.DecreaseStockRequestDTO;
+import sic.saga.demo.stock.dto.InventoryDTO;
+import sic.saga.demo.stock.dto.InventoryMapper;
+import sic.saga.demo.stock.dto.UpdateStockRequestDTO;
+import sic.saga.demo.stock.entity.Inventory;
 import sic.saga.demo.stock.service.StockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,76 +36,87 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.http.ResponseEntity;
-import sic.saga.demo.common.model.Result;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * This a simplified (not complete) version of what an stock service can be.
  * */
-@Slf4j
 @RestController
-@RestControllerAdvice
+@RequestMapping("/stock-service")
 public class StockServiceController {
    
     @Autowired
-    private StockService _service;
+    private StockService stockService;
 
-    private static <T> ResponseEntity<String> getJSONResponseEntity(T entity) throws JsonProcessingException {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        ObjectMapper mapper = new ObjectMapper();
-        // Disable the fail if object is empty. Otherwise generates an exception
-        mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
-        return new ResponseEntity<>(mapper.writeValueAsString(entity), headers, HttpStatus.OK);
+    @Operation(summary = "Get stock of a product across all stores")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Stock retrieved successfully",
+                    content = @Content(schema = @Schema(implementation = Inventory.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid product SKU")
+    })
+    @GetMapping("/inventory/product/{sku}")
+    public List<InventoryDTO> getInventoryByProduct(@PathVariable String sku) {
+        return stockService.inventoryBySKU(sku)
+                .stream()
+                .map(InventoryMapper::toDTO)
+                .collect(Collectors.toList());
     }
 
-    @Operation(summary = "Get product stock")
+    @Operation(summary = "Get stock of a product in a specific store")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Successful operation",
-                    content = @Content(schema = @Schema(implementation = sic.saga.demo.common.model.Result.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request")
+            @ApiResponse(responseCode = "200", description = "Stock retrieved successfully",
+                    content = @Content(schema = @Schema(implementation = Inventory.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid store or product")
     })
-    @GetMapping("/stock-service/inventory/product")
-    public ResponseEntity<String> productInventoryRequest(@PathVariable String productsku) throws JsonProcessingException {
-        // process the object
-        log.info("GET:inventory/product {}", productsku);       
-        return getJSONResponseEntity(_service.inventoryBySKU(productsku));
+    @GetMapping("/inventory/store/{storeCode}/product/{sku}")
+    public InventoryDTO getInventoryByStoreAndProduct(
+            @PathVariable String storeCode,
+            @PathVariable String sku) {
+
+        return InventoryMapper.toDTO(
+                stockService.inventoryByStoreAndSKU(storeCode, sku)
+        );
+    }
+
+    @Operation(summary = "Update stock information coming from a store")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Stock updated successfully",
+                    content = @Content(schema = @Schema(implementation = Inventory.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid store or product")
+    })
+    @PostMapping("/inventory/update")
+    public InventoryDTO updateStock(
+            @RequestBody UpdateStockRequestDTO request) {
+
+        Inventory inventory = stockService.updateStock(
+                request.getStoreCode(),
+                request.getSku(),
+                request.getQuantity()
+        );
+
+        return InventoryMapper.toDTO(inventory);
 
     }
- 
-    @Operation(summary = "Make Inventory movements betrween stores")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Successful operation",
-                    content = @Content(schema = @Schema(implementation = sic.saga.demo.common.model.Result.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request")
-    })
-    @GetMapping("/order-service/inventory/move")
-    public ResponseEntity<String> createRequest(@RequestParam String sourceStoreCode,
-                                                @RequestParam String destinStoreCode,
-                                                @RequestParam String sku,
-                                                @RequestParam Double quantity,
-                                                @RequestParam String reason ) throws JsonProcessingException {
-       
-        log.info("/order-service/inventory/move");  
-        _service.stockMovement(sourceStoreCode, destinStoreCode, sku, quantity, reason);
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        return new ResponseEntity<>(new ObjectMapper().writeValueAsString(res), headers, HttpStatus.OK);
+    @Operation(summary = "Decrease stock to support online sales")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Stock decreased successfully",
+                    content = @Content(schema = @Schema(implementation = Inventory.class))),
+            @ApiResponse(responseCode = "400", description = "Insufficient stock")
+    })
+    @PostMapping("/inventory/decrease")
+    public InventoryDTO decreaseStock(
+            @RequestBody DecreaseStockRequestDTO request) {
+
+        Inventory inventory = stockService.decreaseStock(
+                request.getStoreCode(),
+                request.getSku(),
+                request.getQuantity()
+        );
+
+        return InventoryMapper.toDTO(inventory);
     }
 
 }

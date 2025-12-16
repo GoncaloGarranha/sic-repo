@@ -4,8 +4,8 @@ spring:
     locations: 
       - filesystem:./setup-master         #relative to the MODULE root
     schemas:  
-      - retail
-    default-schema: retail
+      - public
+    default-schema: public
   datasource:
     url: jdbc:postgresql://localhost:5432/stock_service
     username: postgres

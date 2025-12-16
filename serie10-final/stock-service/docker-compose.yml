@@ -5,12 +5,14 @@ services:
     container_name: stock_db
     restart: always
     ports:
-      - "127.0.0.1:5432:5432"
+      - "${STOCK_DB_PORT}:5432"
     command: postgres -c config_file=/etc/postgresql/postgresql.conf
     volumes:
       - ./data:/var/lib/postgresql/data
       - ./my-postgres.conf:/etc/postgresql/postgresql.conf
       - ./setup-master:/docker-entrypoint-initdb.d
+
     environment:
-      - 'POSTGRES_PASSWORD=a_passwd234'
-      - 'POSTGRES_DB=stock_service'
+      POSTGRES_DB: ${STOCK_DB_NAME}
+      POSTGRES_USER: ${STOCK_DB_USER}
+      POSTGRES_PASSWORD: ${STOCK_DB_PASSWORD}

@@ -29,10 +29,19 @@ import sic.saga.demo.stock.entity.Product;
 import sic.saga.demo.stock.entity.Store;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long>
 {
+    // Stock de um produto em todas as lojas
+    List<Inventory> findByIdProductId(Long productId);
+
+    // Stock de um produto numa loja específica
+    Optional<Inventory> findByIdStoreIdAndIdProductId(Long storeId, Long productId);
+
+    /*
     List<Inventory> findByStore(Store s);
     List<Inventory> findByProduct(Product p);
     Inventory findByStoreAndProduct(Store s, Product p);
+     */
 }

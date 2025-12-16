@@ -23,9 +23,7 @@ SOFTWARE.
 */
 package sic.saga.demo.stock.service;
 
-import org.hibernate.annotations.CascadeType;
 import sic.saga.demo.stock.entity.Inventory;
-import sic.saga.demo.stock.entity.InventoryId;
 import sic.saga.demo.stock.entity.Product;
 import sic.saga.demo.stock.entity.Store;
 import org.junit.jupiter.api.Test;
@@ -33,7 +31,6 @@ import org.junit.jupiter.api.Order;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.springframework.test.context.ActiveProfiles;
@@ -50,7 +47,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 
 @Slf4j
-@DataJpaTest
 @Testcontainers
 @ContextConfiguration(classes = sic.saga.demo.stock.App.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

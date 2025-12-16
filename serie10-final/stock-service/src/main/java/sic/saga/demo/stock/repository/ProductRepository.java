@@ -26,7 +26,9 @@ package sic.saga.demo.stock.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import sic.saga.demo.stock.entity.Product;
 
+import java.util.Optional;
+
 public interface ProductRepository extends JpaRepository<Product, Long>
 {
-    Product findBySku(String sku);
+    Optional<Product> findBySku(String sku);
 }

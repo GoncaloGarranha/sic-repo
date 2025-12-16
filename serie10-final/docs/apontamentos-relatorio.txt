@@ -1,0 +1,103 @@
+Apontamento curto para o relatório
+
+Na camada de entidades, o Stock Service foi simplificado para refletir apenas os conceitos necessários à gestão de stock por loja e por produto. Foram mantidas as entidades Inventory/InventoryId como núcleo do modelo e ajustados campos de auditoria (timestamps) para serem geridos pela base de dados, reduzindo complexidade e evitando responsabilidades que não pertencem ao serviço.
+
+O que ainda pode falhar face ao enunciado (ou ficar “frágil” se o prof for exigente)
+
+Fronteira de responsabilidades entre Sales e Stock: é importante ficar explícito que:
+
+Stock é “fonte de verdade” do inventário (global por loja/produto).
+
+Sales não gere stock internamente; apenas consulta/reserva/abate via Stock.
+Se isto não ficar claro no relatório e nos endpoints, pode parecer “meio duplicado”.
+
+Integração e contratos ainda não demonstrados: o enunciado normalmente quer ver que a arquitetura não é só “caixas”, mas que há interfaces e fluxos (mesmo que mínimos). Tu próprio já disseste que isso vem nas perguntas 3 e 4 — perfeito — mas convém garantir que na Pergunta 2 o Stock já tem endpoints que fazem sentido para as lojas e para o online.
+
+Containerização ainda incompleta (neste momento): tens estrutura e compose, mas ainda não está tudo “plug and play” com .env + serviços a subir de forma reproduzível. Isto é mais uma lacuna de implementação do que de arquitetura.
+
+Apontamento para o relatório
+
+O Stock Service é responsável por manter a visão global do inventário do sistema, organizada por loja e por produto. Este serviço atua como fonte de verdade do stock, recebendo atualizações das lojas físicas e disponibilizando informação de stock a outros serviços, nomeadamente para suportar vendas online, aceitando um modelo de consistência eventual.
+
+Apontamento curto para o relatório
+
+A camada de repositórios foi definida de forma minimalista, suportando apenas as operações de acesso a dados necessárias à gestão de stock por loja e por produto. Foram disponibilizados métodos explícitos de consulta que permitem isolar o acesso à persistência e simplificar a lógica do serviço, em conformidade com os requisitos da Pergunta 2(a).
+
+A informação de stock tem origem nas lojas físicas, sendo posteriormente agregada no Stock Service. No entanto, esta relação traduz-se numa dependência de dados e não numa dependência de serviços, uma vez que o Stock Service não realiza chamadas às lojas, limitando-se a receber atualizações. Esta distinção permite manter baixo acoplamento e reforça a autonomia e tolerância a falhas do sistema.
+
+Os métodos de acesso a dados que envolvem entidades como Store e Product devolvem Optional, refletindo explicitamente a possibilidade de inexistência desses elementos. Esta abordagem obriga a uma gestão explícita de casos de erro na camada de serviço, contribuindo para maior robustez e previsibilidade do sistema.
+
+O Stock Service teve por base uma implementação desenvolvida numa série anterior. No entanto, no contexto da série final, o serviço foi simplificado e adaptado, removendo funcionalidades que não eram necessárias para cumprir os requisitos da Pergunta 2(a). Esta evolução permitiu clarificar o papel do serviço na arquitetura global, mantendo apenas operações de consulta e atualização de stock por loja e produto.
+
+Optou-se por utilizar injeção de dependências por construtor em vez de injeção por campo, de forma a tornar explícitas as dependências do Stock Service e garantir que o serviço é sempre criado num estado consistente. Esta abordagem contribui para maior clareza e confiabilidade do código.
+
+Durante a adaptação do Stock Service, foi necessário alinhar a camada de serviço com o modelo de dados existente, garantindo que a criação de novas instâncias de inventário respeita os construtores definidos na entidade Inventory. Esta coerência entre camadas contribui para a robustez e clareza da implementação.
+
+As operações de comparação e atualização de quantidades de stock são realizadas utilizando os métodos próprios da classe BigDecimal, garantindo precisão e evitando erros associados ao uso de operadores aritméticos primitivos.
+
+O método decreaseStock implementa o suporte às vendas online, garantindo que a redução do stock é efetuada apenas quando existe quantidade suficiente disponível. A utilização de BigDecimal e de uma transação assegura a consistência dos dados e evita estados inválidos do inventário em cenários de concorrência.
+
+Funcionalidades relacionadas com o registo de movimentos de stock, presentes em implementações anteriores, foram removidas nesta fase por não serem necessárias para cumprir os requisitos da Pergunta 2(a). Esta simplificação permitiu focar o Stock Service exclusivamente na gestão e consulta do inventário.
+
+A serialização das respostas é realizada automaticamente pelo framework Spring Boot, pelo que foi removida a lógica manual de construção de respostas JSON, simplificando o controller e reduzindo código redundante.
+
+O HQ comunica exclusivamente com o Stock Service para obter uma visão agregada do stock por loja e por produto.
+Não participa em fluxos transacionais nem comunica diretamente com as lojas, garantindo que não se torna um ponto crítico de falha e preservando a autonomia operacional.
+
+O ficheiro docker-compose.yml foi adaptado a partir da versão original, substituindo valores hardcoded por variáveis de ambiente definidas no ficheiro .env, garantindo maior flexibilidade e conformidade com os requisitos do enunciado.
+
+Foi criado um Postman Environment com variáveis configuráveis para o host e a porta do Stock Service, permitindo reutilizar os mesmos pedidos em diferentes ambientes sem necessidade de alterar os URLs.
+
+Diagnóstico e Resolução de Problemas na Recuperação de Inventário
+
+Durante a implementação do endpoint Get Inventory by Product, verificou-se inicialmente que a resposta devolvida pela API continha valores inesperados a null, nomeadamente nos campos storeCode e productSku, apesar de os restantes valores quantitativos (qtyOnHand e safetyStock) serem corretamente apresentados.
+
+Uma primeira análise poderia sugerir problemas ao nível da base de dados, dos repositórios JPA ou da camada de serviço. No entanto, uma inspeção direta aos dados persistidos confirmou que toda a informação necessária se encontrava corretamente armazenada nas tabelas stores, products e inventory, incluindo as chaves estrangeiras e os respetivos atributos (code e sku).
+
+Para confirmar esta consistência, foram executadas queries SQL com joins explícitos entre as três tabelas, demonstrando que, para um dado SKU, o código da loja, o SKU do produto e os valores de inventário estavam corretos e coerentes.
+
+Análise baseada em logs
+
+De forma a evitar conclusões por suposição, foram adicionados logs detalhados na camada de serviço para observar o estado efetivo das entidades JPA devolvidas pelo repositório. A análise desses logs revelou que:
+
+As entidades Inventory eram corretamente carregadas;
+
+Os valores escalares (qtyOnHand e safetyStock) estavam corretos;
+
+As associações store e product não eram nulas;
+
+Contudo, os atributos internos dessas associações (store.id, store.code, product.sku) surgiam como null.
+
+Este comportamento indicava que o problema não estava na consulta à base de dados, mas sim na forma como as entidades relacionadas estavam a ser materializadas pelo Hibernate.
+
+Causa raiz do problema
+
+A causa do problema foi identificada na implementação da entidade Inventory, onde eram realizadas defensive copies dos objetos Store e Product, tanto no construtor como nos métodos getter.
+
+Esta abordagem, embora válida noutros contextos, é inadequada em entidades JPA, pois interfere com o mecanismo de proxy utilizado pelo Hibernate para gerir relações @ManyToOne, especialmente quando combinadas com @MapsId e lazy loading. Ao substituir os proxies geridos pelo EntityManager por novas instâncias, a informação associada deixava de ser corretamente carregada, resultando em atributos a null.
+
+Solução aplicada
+
+A resolução passou por simplificar a entidade Inventory, removendo as defensive copies e permitindo que o Hibernate gerisse diretamente as associações às entidades Store e Product. Após esta alteração:
+
+As associações passaram a ser corretamente inicializadas;
+
+Os atributos storeCode e productSku deixaram de surgir a null;
+
+A resposta do endpoint passou a refletir fielmente os dados existentes na base de dados.
+
+Adicionalmente, a utilização de DTOs na camada de controlo permitiu isolar o modelo de persistência da representação exposta pela API, garantindo uma resposta mais estável e adequada ao consumo externo.
+
+Resultado final
+
+Após a correção, o endpoint Get Inventory by Product devolve corretamente, para cada loja, o respetivo código, o SKU do produto e os valores de inventário associados, conforme esperado e validado através do Postman.
+
+Este processo evidenciou a importância de:
+
+Analisar os dados persistidos antes de assumir erros na lógica de negócio;
+
+Utilizar logs como ferramenta principal de diagnóstico;
+
+Respeitar as boas práticas de modelação de entidades JPA, evitando cópias defensivas em objetos geridos pelo ORM.
+
+Os endpoints POST foram ajustados para receber dados através de objetos DTO no corpo da requisição (@RequestBody), evitando o uso inadequado de @RequestParam para operações de escrita. Esta abordagem melhora a clareza do contrato da API, facilita a evolução futura e mantém a responsabilidade da validação e das regras de negócio na camada de serviço.

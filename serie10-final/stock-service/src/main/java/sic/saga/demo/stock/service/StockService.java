@@ -26,19 +26,20 @@ package sic.saga.demo.stock.service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import sic.saga.demo.stock.entity.Inventory;
+import sic.saga.demo.stock.entity.InventoryId;
+import sic.saga.demo.stock.exception.*;
 import sic.saga.demo.stock.repository.InventoryRepository;
 import sic.saga.demo.stock.repository.ProductRepository;
 import sic.saga.demo.stock.repository.StoreRepository;
-import sic.saga.demo.stock.repository.StockMovementRepository;
 
 import sic.saga.demo.stock.entity.Store;
 import sic.saga.demo.stock.entity.Product;
-import sic.saga.demo.stock.entity.StockMovement;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -49,54 +50,98 @@ import lombok.extern.slf4j.Slf4j;
 public class StockService {
 
     @Autowired
-    private InventoryRepository _irepo;
+    private InventoryRepository inventoryRepository;
 
     @Autowired
-    private ProductRepository _prepo;
+    private ProductRepository productRepository;
 
     @Autowired
-    private StoreRepository _srepo;
+    private StoreRepository storeRepository;
 
-    @Autowired
-    private StockMovementRepository _smrepo;
+    /**
+     * Returns the stock of a given product across all stores.
+     */
 
-    @Transactional
-    public List<Inventory> inventoryBySKU(String pSKU) {
-        return _irepo.findByProduct(_prepo.findBySku(pSKU));
+    @Transactional(readOnly = true)
+    public List<Inventory> inventoryBySKU(String sku) {
+
+        Product product = productRepository.findBySku(sku)
+                .orElseThrow(() -> new ProductNotFoundException(sku));
+
+        return inventoryRepository.findByIdProductId(product.getId());
     }
 
-    @Transactional
-    public void stockMovement(String sourceStoreCode, String destinStoreCode, String sku, Double quantity,
-            String reason) {
-        log.debug("stockMovement: {} units, of {} from {} to {}  ", quantity, sku, sourceStoreCode, destinStoreCode);
+    /**
+     * Returns the stock of a given product in a specific store.
+     */
+    @Transactional(readOnly = true)
+    public Inventory inventoryByStoreAndSKU(String storeCode, String sku) {
 
-        Store src = _srepo.findByCode(sourceStoreCode);
-        Store des = _srepo.findByCode(destinStoreCode);
-        Product p = _prepo.findBySku(sku);
+        Store store = storeRepository.findByCode(storeCode)
+                .orElseThrow(() -> new StoreNotFoundException(storeCode));
 
-        // sanity check
-        Inventory i = _irepo.findByStoreAndProduct(src, p);
-        BigDecimal qnt = new BigDecimal(quantity);
-        if (i != null && i.getQtyOnHand().compareTo(qnt) >= 0) {
-            // subtract source
-            i.setQtyOnHand(i.getQtyOnHand().subtract(qnt));
-            _irepo.save(i);
+        Product product = productRepository.findBySku(sku)
+                .orElseThrow(() -> new ProductNotFoundException(sku));
 
-            // add on destiny
-            Inventory idst = _irepo.findByStoreAndProduct(des, p);
-            idst.setQtyOnHand(idst.getQtyOnHand().add(qnt));
-            _irepo.save(idst);
-
-            // create the stock movements
-            StockMovement m = new StockMovement(src, p, qnt.negate(), reason);
-            _smrepo.save(m);
-
-            m = new StockMovement(des, p, qnt, reason);
-            _smrepo.save(m);
-
-        } else
-            throw new IllegalArgumentException("The quantity available in the source store is not enough.");
-
+        return inventoryRepository
+                .findByIdStoreIdAndIdProductId(store.getId(), product.getId())
+                .orElseThrow(() -> new InventoryNotFoundException(storeCode, sku));
     }
 
+    /**
+     * Updates stock information coming from a store.
+     */
+    @Transactional
+    public Inventory updateStock(String storeCode, String sku, int quantity) {
+
+        if (quantity < 0) {
+            throw new InvalidQuantityException(quantity);
+        }
+
+        Optional<Store> store = storeRepository.findByCode(storeCode);
+
+        if (!store.isPresent()) {
+            throw new StoreNotFoundException(storeCode);
+        }
+
+        Optional<Product> product = productRepository.findBySku(sku);
+        if (!product.isPresent()) {
+            throw new ProductNotFoundException(sku);
+        }
+
+        Inventory inventory = inventoryRepository
+                .findByIdStoreIdAndIdProductId(store.get().getId(), product.get().getId())
+                .orElse(new Inventory(new InventoryId(store.get().getId(), product.get().getId()), BigDecimal.ZERO));
+
+        inventory.setQtyOnHand(BigDecimal.valueOf(quantity));
+        return inventoryRepository.save(inventory);
+    }
+
+    /**
+     * Decreases stock to support **online** sales.
+     */
+
+    @Transactional
+    public Inventory decreaseStock(String storeCode, String sku, int quantity) {
+
+        if (quantity <= 0) {
+            throw new InvalidQuantityException(quantity);
+        }
+
+        Inventory inventory = inventoryByStoreAndSKU(storeCode, sku);
+
+
+        if (inventory.getQtyOnHand().compareTo(BigDecimal.valueOf(quantity)) < 0) {
+            throw new InsufficientStockException(
+                    storeCode,
+                    sku,
+                    inventory.getQtyOnHand()
+            );
+        }
+
+        inventory.setQtyOnHand(
+                inventory.getQtyOnHand().subtract(BigDecimal.valueOf(quantity))
+        );
+        return inventoryRepository.save(inventory);
+    }
 }

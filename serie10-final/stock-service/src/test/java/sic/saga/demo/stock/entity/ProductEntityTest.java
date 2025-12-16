@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -138,7 +139,7 @@ class ProductEntityTest {
     
     // when
     entityManager.persist(o);
-    Instant i = o.getUpdatedAt();
+    OffsetDateTime i = o.getUpdatedAt();
     o.setActive(false);
 
     try {
@@ -149,7 +150,7 @@ class ProductEntityTest {
     entityManager.flush();
     entityManager.refresh(o);
   
-    Instant i2 = o.getUpdatedAt();
+    OffsetDateTime i2 = o.getUpdatedAt();
 
     // then
     assertThat(i).isNotEqualTo(i2);

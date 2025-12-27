@@ -28,3 +28,17 @@ logging:
 server:
   port: 8082
 
+# Service Integration Configuration
+services:
+  stock:
+    url: ${STOCK_SERVICE_URL:http://localhost:8083}
+    inventory-path: /store-service/inventory
+  payment:
+    url: ${PAYMENT_SERVICE_URL:http://localhost:8081}
+    pay-path: /payment-service/pay
+    refund-path: /payment-service/refund
+
+# API Security
+api:
+  key: ${API_KEY:NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9}
+

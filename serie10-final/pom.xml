@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>sic.isel.pt</groupId>
+    <artifactId>m3saga</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>M3 Saga - Aggregator</name>
+    <description>Aggregator project for the M3 Saga services (serie10-final)</description>
+
+    <modules>
+        <module>store-service</module>
+        <module>payment-service</module>
+        <module>stock-service</module>
+        <module>sales-service</module>
+        <module>hq-service</module>
+    </modules>
+
+</project>
+

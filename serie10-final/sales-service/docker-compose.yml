@@ -2,7 +2,7 @@ version: '3'
 services:
   database:
     image: postgres:15
-    container_name: order_db
+    container_name: sales_db
     restart: always
     ports:
       - "127.0.0.1:5437:5432"
@@ -13,4 +13,4 @@ services:
       - ./setup-master:/docker-entrypoint-initdb.d
     environment:
       - 'POSTGRES_PASSWORD=a_passwd234'
-      - 'POSTGRES_DB=order_service'
+      - 'POSTGRES_DB=sales_service'

@@ -1,5 +1,6 @@
 package sic.saga.demo.order.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import sic.saga.demo.order.model.ItemList;
 import sic.saga.demo.order.model.OrderMessage;
@@ -17,10 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 import static java.lang.Thread.sleep;
 
@@ -28,7 +26,41 @@ import static java.lang.Thread.sleep;
 public class OrderService {
 
     private Logger __logger = LoggerFactory.getLogger(getClass());
-    private final RestTemplate restTemplate = new RestTemplate();
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    @Autowired
+    private SagaLogRepository _repo;
+
+    // Stock Service Configuration
+    @Value("${services.stock.url}")
+    private String stockServiceUrl;
+
+    @Value("${services.stock.inventory-path}")
+    private String stockInventoryPath;
+
+    // Payment Service Configuration
+    @Value("${services.payment.url}")
+    private String paymentServiceUrl;
+
+    @Value("${services.payment.pay-path}")
+    private String paymentPayPath;
+
+    @Value("${services.payment.refund-path}")
+    private String paymentRefundPath;
+
+    // API Key
+    @Value("${api.key}")
+    private String apiKey;
+
+    private Map<String, Object> mapOf(Object... keyValues) {
+        Map<String, Object> map = new HashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
+    }
 
     public enum State {
         START(1),
@@ -43,9 +75,6 @@ public class OrderService {
         State(int val) { this.value = val; }
         public int getValue() { return value; }
     }
-
-    @Autowired
-    private SagaLogRepository _repo;
 
     public State doSaga(OrderMessage order) {
         SagaLog saga = init(order);
@@ -130,7 +159,7 @@ public class OrderService {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("x-API-Key", "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9");
+            headers.set("x-API-Key", apiKey);
             HttpEntity<Object> entity = new HttpEntity<>(body, headers);
 
             ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
@@ -142,30 +171,30 @@ public class OrderService {
     }
 
     public HttpStatus reserveStock(OrderMessage order, SagaLog saga) {
-        String url = "http://localhost:8083/store-service/inventory";
+        String url = stockServiceUrl + stockInventoryPath;
         List<Map<String,Object>> stockMovements = new ArrayList<>();
         for(ItemList item : order.getItemLists()) {
-            stockMovements.add(Map.of(
+            stockMovements.add(mapOf(
                     "sku", item.getSku(),
                     "storeCode", "ST-001",
                     "quantity", -item.getQuantity() // negative = reserve
             ));
         }
-        __logger.info("[Saga {}] Reserving stock for {} items", saga.getId(), stockMovements.size());
+        __logger.info("[Saga {}] Reserving stock for {} items at {}", saga.getId(), stockMovements.size(), url);
         return postJson(url, stockMovements);
     }
 
     public HttpStatus releaseStock(OrderMessage order, SagaLog saga) {
-        String url = "http://localhost:8083/store-service/inventory";
+        String url = stockServiceUrl + stockInventoryPath;
         List<Map<String,Object>> stockMovements = new ArrayList<>();
         for(ItemList item : order.getItemLists()) {
-            stockMovements.add(Map.of(
+            stockMovements.add(mapOf(
                     "sku", item.getSku(),
                     "storeCode", "ST-001",
                     "quantity", item.getQuantity() // positive = release
             ));
         }
-        __logger.info("[Saga {}] Releasing stock for {} items", saga.getId(), stockMovements.size());
+        __logger.info("[Saga {}] Releasing stock for {} items at {}", saga.getId(), stockMovements.size(), url);
         return postJson(url, stockMovements);
     }
 
@@ -176,26 +205,26 @@ public class OrderService {
     }
 
     public HttpStatus pay(OrderMessage order, String tid, SagaLog saga) {
-        String url = "http://localhost:8081/payment-service/pay";
-        Map<String,Object> payment = Map.of(
+        String url = paymentServiceUrl + paymentPayPath;
+        Map<String,Object> payment = mapOf(
                 "cardid", order.getCardid(),
                 "amount", getTotal(order),
                 "issuer", order.getIssuer(),
                 "transaction", tid
         );
-        __logger.info("[Saga {}] Processing payment of {} for order", saga.getId(), getTotal(order));
+        __logger.info("[Saga {}] Processing payment of {} at {}", saga.getId(), getTotal(order), url);
         return postJson(url, payment);
     }
 
     public HttpStatus refund(OrderMessage order, String tid, SagaLog saga) {
-        String url = "http://localhost:8081/payment-service/refund";
-        Map<String,Object> refund = Map.of(
+        String url = paymentServiceUrl + paymentRefundPath;
+        Map<String,Object> refund = mapOf(
                 "cardid", order.getCardid(),
                 "amount", getTotal(order),
                 "issuer", order.getIssuer(),
                 "transaction", tid
         );
-        __logger.info("[Saga {}] Refunding payment of {} for order", saga.getId(), getTotal(order));
+        __logger.info("[Saga {}] Refunding payment of {} at {}", saga.getId(), getTotal(order), url);
         return postJson(url, refund);
     }
 }

@@ -12,8 +12,8 @@
    <groupId>sic.isel.pt</groupId>
     <artifactId>m3saga-sales</artifactId>
     <version>1.0.0</version>
-    <name>order-service</name>
-    <description>A simple order service</description>
+    <name>sales-service</name>
+    <description>A simple sales service</description>
 
     <properties>
         <java.version>1.8</java.version>
@@ -120,8 +120,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-                    <source>9</source>
-                    <target>9</target>
+                    <source>1.8</source>
+                    <target>1.8</target>
                 </configuration>
             </plugin>
 

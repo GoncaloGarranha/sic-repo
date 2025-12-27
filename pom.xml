@@ -1,0 +1,95 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.example.sic</groupId>
+  <artifactId>sic-repo-parent</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>sic-repo parent</name>
+
+  <properties>
+    <!-- default: do not skip tests -->
+    <skipTests>false</skipTests>
+    <!-- keep the traditional maven.test.skip false by default -->
+    <maven.test.skip>false</maven.test.skip>
+  </properties>
+
+  <modules>
+    <!-- Ensure these match the actual directory names under serie10-final.
+         Reordered so store-service (likely declaring Price) builds before hq-service. -->
+    <module>serie10-final</module>
+  </modules>
+
+  <!-- pluginManagement (helpful but child poms must inherit the root as parent for this to apply) -->
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>2.22.2</version>
+          <configuration>
+            <skipTests>${skipTests}</skipTests>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <version>2.22.2</version>
+          <configuration>
+            <skipTests>${skipTests}</skipTests>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+
+  <!-- NOTE: If child modules do NOT declare this POM as their <parent>, they will NOT inherit the
+       properties/pluginManagement/profile defined here. In that case use the quick workaround:
+         mvn -DskipTests clean install
+       or:
+         NO_DOCKER=1 mvn -DskipTests clean install
+  -->
+
+  <profiles>
+    <profile>
+      <id>no-docker</id>
+      <activation>
+        <property>
+          <!-- activate when env.NO_DOCKER exists (any value) -->
+          <name>env.NO_DOCKER</name>
+        </property>
+      </activation>
+      <properties>
+        <!-- instruct plugins to skip tests -->
+        <skipTests>true</skipTests>
+        <maven.test.skip>true</maven.test.skip>
+      </properties>
+      <!-- Optional: if you make this POM the parent of children, the following plugin binding
+           will cause tests to be skipped for all modules when the profile is active.
+           If you don't edit child poms, prefer running with -DskipTests. -->
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <version>2.22.2</version>
+            <configuration>
+              <skipTests>true</skipTests>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
+  <!-- Common plugin / dependencyManagement can go here if desired -->
+  <dependencyManagement>
+    <!-- ...existing code... -->
+  </dependencyManagement>
+
+</project>
+

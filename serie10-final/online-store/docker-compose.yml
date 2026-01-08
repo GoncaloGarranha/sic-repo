@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # Shared PostgreSQL database for payment-service and sales-service
+  online-store-db:
+    image: postgres:15
+    container_name: online_store_db
+    restart: always
+    ports:
+      - "127.0.0.1:5436:5432"
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - ./database/data:/var/lib/postgresql/data
+      - ./my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./setup-master:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_PASSWORD=a_passwd234
+      - POSTGRES_DB=online_store
+    networks:
+      - online-store-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    container_name: payment_service
+    restart: always
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      online-store-db:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://online-store-db:5432/online_store
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=a_passwd234
+      - SERVER_PORT=8081
+    networks:
+      - online-store-network
+
+  # Sales Service
+  sales-service:
+    build:
+      context: ./sales-service
+      dockerfile: Dockerfile
+    container_name: sales_service
+    restart: always
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      online-store-db:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://online-store-db:5432/online_store
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=a_passwd234
+      - SERVER_PORT=8082
+      - STOCK_SERVICE_URL=http://host.docker.internal:8083
+      - PAYMENT_SERVICE_URL=http://payment-service:8081
+    networks:
+      - online-store-network
+
+networks:
+  online-store-network:
+    driver: bridge
+

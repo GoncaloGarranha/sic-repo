@@ -14,10 +14,9 @@
 
     <modules>
         <module>store-service</module>
-        <module>payment-service</module>
         <module>stock-service</module>
-        <module>sales-service</module>
         <module>hq-service</module>
+        <module>online-store</module>
     </modules>
 
 </project>

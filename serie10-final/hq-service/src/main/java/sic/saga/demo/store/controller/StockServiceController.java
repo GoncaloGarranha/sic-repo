@@ -26,7 +26,6 @@ package sic.saga.demo.store.controller;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import sic.saga.demo.store.entity.Inventory;
-import sic.saga.demo.store.entity.Price;
 import sic.saga.demo.store.entity.Store;
 import sic.saga.demo.store.entity.Product;
 import sic.saga.demo.store.model.Result;

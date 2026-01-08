@@ -1,0 +1,120 @@
+version: '3.8'
+
+services:
+  # Shared database for sales-service and payment-service
+  shared-db:
+    image: postgres:15
+    container_name: shared_db
+    restart: always
+    ports:
+      - "5436:5432"
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - ./payment-service/data:/var/lib/postgresql/data
+      - ./payment-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./payment-service/setup-master:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_PASSWORD=a_passwd234
+      - POSTGRES_DB=shared_service
+    networks:
+      - saga-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Stock service database
+  stock-db:
+    image: postgres:15
+    container_name: stock_db
+    restart: always
+    ports:
+      - "5438:5432"
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    volumes:
+      - ./stock-service/data:/var/lib/postgresql/data
+      - ./stock-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./stock-service/setup-master:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_PASSWORD=a_passwd234
+      - POSTGRES_DB=stock_service
+    networks:
+      - saga-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    container_name: payment_service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://shared-db:5432/shared_service
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=a_passwd234
+      - SERVER_PORT=8081
+    depends_on:
+      shared-db:
+        condition: service_healthy
+    networks:
+      - saga-network
+    restart: on-failure
+
+  # Sales Service (Order Service)
+  sales-service:
+    build:
+      context: ./sales-service
+      dockerfile: Dockerfile
+    container_name: sales_service
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://shared-db:5432/shared_service
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=a_passwd234
+      - SERVER_PORT=8082
+      - STOCK_SERVICE_URL=http://stock-service:8083
+      - PAYMENT_SERVICE_URL=http://payment-service:8081
+      - API_KEY=NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9
+    depends_on:
+      shared-db:
+        condition: service_healthy
+      payment-service:
+        condition: service_started
+      stock-service:
+        condition: service_started
+    networks:
+      - saga-network
+    restart: on-failure
+
+  # Stock Service
+  stock-service:
+    build:
+      context: ./stock-service
+      dockerfile: Dockerfile
+    container_name: stock_service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://stock-db:5432/stock_service
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=a_passwd234
+      - SERVER_PORT=8083
+    depends_on:
+      stock-db:
+        condition: service_healthy
+    networks:
+      - saga-network
+    restart: on-failure
+
+networks:
+  saga-network:
+    driver: bridge
+

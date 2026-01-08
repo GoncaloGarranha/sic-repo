@@ -25,7 +25,6 @@ package sic.saga.demo.store.service;
 
 import org.springframework.transaction.annotation.Isolation;
 import sic.saga.demo.store.entity.Inventory;
-import sic.saga.demo.store.entity.Price;
 import sic.saga.demo.store.entity.Store;
 import sic.saga.demo.store.entity.Product;
 
@@ -44,7 +43,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.net.SocketException;
 import java.time.LocalDate;
 import java.util.List;
 

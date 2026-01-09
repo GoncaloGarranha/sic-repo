@@ -60,11 +60,11 @@ public class PaymentServiceController {
     }
 
     private void issuePayment(PaymentMessage payment, int signal) {
-        paymentService.createPayment(payment.getCardid(), (signal==1)?payment.getAmount():payment.getAmount().negate(), payment.getIssuer(), payment.getTransaction());
+        paymentService.createPayment(payment.getCardNumber(), (signal==1)?payment.getAmount():payment.getAmount().negate(), payment.getIssuer(), payment.getTransaction());
     }
 
     private void issueRefund(PaymentMessage payment) {
-        paymentService.refundPayment(payment.getCardid(), payment.getAmount(), payment.getIssuer(), payment.getTransaction());
+        paymentService.refundPayment(payment.getCardNumber(), payment.getAmount(), payment.getIssuer(), payment.getTransaction());
     }
 
     @Operation(summary = "Handle a refund request")

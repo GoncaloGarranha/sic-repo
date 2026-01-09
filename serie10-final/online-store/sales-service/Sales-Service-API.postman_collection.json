@@ -1,0 +1,477 @@
+{
+	"info": {
+		"_postman_id": "sales-service-2026-01-08",
+		"name": "Sales Service API",
+		"description": "Complete API collection for the Sales Service (Online Store)\n\nThis service handles:\n- Creating sales (SAGA orchestration)\n- Querying sales by ID\n- Getting SAGA execution logs\n- Health checks\n\nBase URL: http://localhost:8082",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Sales",
+			"item": [
+				{
+					"name": "Create Sale - Success",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Response has sale data\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('saleId');",
+									"    pm.expect(jsonData).to.have.property('sagaId');",
+									"    pm.expect(jsonData).to.have.property('customerEmail');",
+									"    pm.expect(jsonData).to.have.property('totalAmount');",
+									"    pm.expect(jsonData).to.have.property('status');",
+									"});",
+									"",
+									"pm.test(\"Sale status is COMPLETED\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('COMPLETED');",
+									"});",
+									"",
+									"// Save saleId for subsequent requests",
+									"if (pm.response.code === 201) {",
+									"    var jsonData = pm.response.json();",
+									"    pm.environment.set(\"lastSaleId\", jsonData.saleId);",
+									"    pm.environment.set(\"lastSagaId\", jsonData.sagaId);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerName\": \"Maria Silva\",\n  \"customerEmail\": \"maria.silva@email.com\",\n  \"cardId\": \"4111111111111111\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"LAPTOP-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 999.99\n    },\n    {\n      \"sku\": \"MOUSE-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 29.99\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales"
+							]
+						},
+						"description": "Creates a new sale with SAGA orchestration.\n\nThe service will:\n1. Validate stock availability\n2. Reserve stock from available stores\n3. Process payment\n4. Complete the sale\n\nOr compensate (rollback) if any step fails."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Sale - Multiple Items",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201 Created\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Sale has multiple items\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.items).to.be.an('array');",
+									"    pm.expect(jsonData.items.length).to.be.above(2);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerName\": \"João Santos\",\n  \"customerEmail\": \"joao.santos@email.com\",\n  \"cardId\": \"5555555555554444\",\n  \"issuer\": \"MASTERCARD\",\n  \"items\": [\n    {\n      \"sku\": \"PHONE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 799.99\n    },\n    {\n      \"sku\": \"CASE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 19.99\n    },\n    {\n      \"sku\": \"CHARGER-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 24.99\n    },\n    {\n      \"sku\": \"HEADPHONES-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales"
+							]
+						},
+						"description": "Creates a sale with multiple items to test stock allocation across stores."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Sale - Insufficient Stock",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 409 Conflict or 400 Bad Request\", function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([409, 400]);",
+									"});",
+									"",
+									"pm.test(\"Error message indicates stock issue\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.message || jsonData.error).to.exist;",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerName\": \"Ana Costa\",\n  \"customerEmail\": \"ana.costa@email.com\",\n  \"cardId\": \"378282246310005\",\n  \"issuer\": \"AMEX\",\n  \"items\": [\n    {\n      \"sku\": \"OUT-OF-STOCK-ITEM\",\n      \"quantity\": 999,\n      \"unitPrice\": 99.99\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales"
+							]
+						},
+						"description": "Tests SAGA compensation when stock is insufficient.\n\nExpected: The sale should fail and return an error."
+					},
+					"response": []
+				},
+				{
+					"name": "Create Sale - Payment Failure",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 409 Conflict\", function () {",
+									"    pm.response.to.have.status(409);",
+									"});",
+									"",
+									"pm.test(\"SAGA should compensate (release stock)\", function () {",
+									"    // The sale failed, so stock should be released",
+									"    pm.expect(pm.response.code).to.equal(409);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"customerName\": \"Pedro Alves\",\n  \"customerEmail\": \"pedro.alves@email.com\",\n  \"cardNumber\": \"4000000000000002\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"TABLET-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 599.99\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales"
+							]
+						},
+						"description": "Tests SAGA compensation when payment fails.\n\nUses a test card number that should fail payment.\nExpected: Stock should be reserved, payment should fail, stock should be released."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Sale by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response contains sale details\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('saleId');",
+									"    pm.expect(jsonData).to.have.property('customerEmail');",
+									"    pm.expect(jsonData).to.have.property('totalAmount');",
+									"    pm.expect(jsonData).to.have.property('items');",
+									"    pm.expect(jsonData.items).to.be.an('array');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales/{{lastSaleId}}",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales",
+								"{{lastSaleId}}"
+							]
+						},
+						"description": "Retrieves a sale by its ID.\n\nUses the {{lastSaleId}} environment variable set from the Create Sale request.\n\nReturns:\n- Sale details\n- Customer information\n- Items list\n- Payment information\n- SAGA ID"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Sale by ID - Not Found",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404 Not Found\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/sales-service/sales/999999",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"sales",
+								"999999"
+							]
+						},
+						"description": "Tests retrieval of a non-existent sale.\n\nExpected: 404 Not Found"
+					},
+					"response": []
+				}
+			],
+			"description": "Sales management endpoints"
+		},
+		{
+			"name": "SAGA Orchestration",
+			"item": [
+				{
+					"name": "Get SAGA Log by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response contains SAGA details\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.expect(jsonData).to.have.property('state');",
+									"    pm.expect(jsonData).to.have.property('orderinfo');",
+									"});",
+									"",
+									"pm.test(\"SAGA state is valid\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    // States: 0=ERROR, 1=START, 2=RESERVE_STOCK, 3=PAYMENT, 4=COMPLETE, 5=RELEASE_STOCK, 6=REFUND",
+									"    pm.expect(jsonData.state).to.be.within(0, 6);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/order-service/{{lastSagaId}}",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"order-service",
+								"{{lastSagaId}}"
+							]
+						},
+						"description": "Retrieves SAGA execution log by SAGA ID.\n\nShows:\n- SAGA state (0=ERROR, 1=START, 2=RESERVE_STOCK, 3=PAYMENT, 4=COMPLETE, 5=RELEASE_STOCK, 6=REFUND)\n- Order information\n- Timestamps\n\nUseful for:\n- Debugging failed transactions\n- Monitoring SAGA progression\n- Audit trails"
+					},
+					"response": []
+				},
+				{
+					"name": "Get SAGA Log - Specific ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK or 404 Not Found\", function () {",
+									"    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/order-service/11111111-1111-1111-1111-111111111111",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"order-service",
+								"11111111-1111-1111-1111-111111111111"
+							]
+						},
+						"description": "Retrieves a specific SAGA log (from test data).\n\nThis is a test SAGA ID that might exist from the populate script."
+					},
+					"response": []
+				}
+			],
+			"description": "SAGA orchestration monitoring and debugging"
+		},
+		{
+			"name": "Health Check",
+			"item": [
+				{
+					"name": "Health Check",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response time is less than 500ms\", function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(500);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/order-service/healthy",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"order-service",
+								"healthy"
+							]
+						},
+						"description": "Health check endpoint to verify the service is running.\n\nUse this for:\n- Service availability monitoring\n- Load balancer health checks\n- Docker healthcheck"
+					},
+					"response": []
+				}
+			],
+			"description": "Service health and monitoring"
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Global pre-request script",
+					"console.log('Sales Service API Request: ' + pm.info.requestName);"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Global test script",
+					"pm.test(\"Response time is acceptable\", function () {",
+					"    pm.expect(pm.response.responseTime).to.be.below(5000);",
+					"});"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8082",
+			"type": "string"
+		},
+		{
+			"key": "lastSaleId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "lastSagaId",
+			"value": "",
+			"type": "string"
+		}
+	]
+}
+

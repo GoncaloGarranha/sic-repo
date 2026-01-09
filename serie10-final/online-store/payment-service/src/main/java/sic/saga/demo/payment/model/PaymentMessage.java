@@ -27,13 +27,13 @@ import java.math.BigDecimal;
 
 
 public class PaymentMessage {
-     private String cardid;
+     private String cardNumber;  // Changed from cardid to cardNumber
      private BigDecimal amount;
      private String issuer;
      private String transaction;
 
-    public PaymentMessage(String cardid, BigDecimal amount, String issuer, String transaction) {
-        this.cardid = cardid;
+    public PaymentMessage(String cardNumber, BigDecimal amount, String issuer, String transaction) {
+        this.cardNumber = cardNumber;
         this.amount = amount;
         this.issuer = issuer;
         this.transaction = transaction;
@@ -46,19 +46,19 @@ public class PaymentMessage {
     @Override
     public String toString() {
         return "PaymentMessage{" +
-                ", cardid=" + cardid +
+                "cardNumber='" + cardNumber + '\'' +
                 ", amount=" + amount +
                 ", issuer='" + issuer + '\'' +
                 ", transaction='" + transaction + '\'' +
                 '}';
     }
 
-    public String getCardid() {
-        return cardid;
+    public String getCardNumber() {
+        return cardNumber;
     }
 
-    public void setCardid(String cardid) {
-        this.cardid = cardid;
+    public void setCardNumber(String cardNumber) {
+        this.cardNumber = cardNumber;
     }
 
     public BigDecimal getAmount() {

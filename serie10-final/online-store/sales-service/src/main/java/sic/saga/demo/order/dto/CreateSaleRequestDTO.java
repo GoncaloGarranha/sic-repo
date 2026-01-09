@@ -7,7 +7,7 @@ public class CreateSaleRequestDTO {
 
     private String customerName;
     private String customerEmail;
-    private String cardId;
+    private String cardNumber;  // Changed from cardId to cardNumber
     private String issuer;
     private List<SaleItemRequestDTO> items;
 
@@ -15,10 +15,10 @@ public class CreateSaleRequestDTO {
     public CreateSaleRequestDTO() {
     }
 
-    public CreateSaleRequestDTO(String customerName, String customerEmail, String cardId, String issuer, List<SaleItemRequestDTO> items) {
+    public CreateSaleRequestDTO(String customerName, String customerEmail, String cardNumber, String issuer, List<SaleItemRequestDTO> items) {
         this.customerName = customerName;
         this.customerEmail = customerEmail;
-        this.cardId = cardId;
+        this.cardNumber = cardNumber;
         this.issuer = issuer;
         this.items = items;
     }
@@ -40,12 +40,12 @@ public class CreateSaleRequestDTO {
         this.customerEmail = customerEmail;
     }
 
-    public String getCardId() {
-        return cardId;
+    public String getCardNumber() {
+        return cardNumber;
     }
 
-    public void setCardId(String cardId) {
-        this.cardId = cardId;
+    public void setCardNumber(String cardNumber) {
+        this.cardNumber = cardNumber;
     }
 
     public String getIssuer() {
@@ -69,7 +69,7 @@ public class CreateSaleRequestDTO {
         return "CreateSaleRequestDTO{" +
                 "customerName='" + customerName + '\'' +
                 ", customerEmail='" + customerEmail + '\'' +
-                ", cardId='" + cardId + '\'' +
+                ", cardNumber='" + cardNumber + '\'' +
                 ", issuer='" + issuer + '\'' +
                 ", items=" + items +
                 '}';

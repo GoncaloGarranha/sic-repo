@@ -4,14 +4,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 @ResponseStatus(HttpStatus.BAD_REQUEST)
-public class StoreException extends RuntimeException {
-    public StoreException() {
+public class HeadQuarterException extends RuntimeException {
+    public HeadQuarterException() {
         super();
     }
-    public StoreException(String message) {
+    public HeadQuarterException(String message) {
         super(message);
     }
-    public StoreException(String message, Throwable cause) {
+    public HeadQuarterException(String message, Throwable cause) {
         super(message, cause);
     }
 }

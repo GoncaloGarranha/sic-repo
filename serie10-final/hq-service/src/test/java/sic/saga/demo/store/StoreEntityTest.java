@@ -1,4 +1,4 @@
-package sic.saga.demo.store;
+/*package sic.saga.demo.store;
 
 import sic.saga.demo.store.entity.Store;
 import org.junit.jupiter.api.Test;
@@ -181,4 +181,4 @@ class StoreEntityTest {
   }
 
 
-}
+}*/

@@ -44,9 +44,9 @@ import io.swagger.v3.oas.annotations.info.Info;
 @SpringBootApplication
 @OpenAPIDefinition(
         info = @Info(
-                title = "Store Service",
+                title = "HQ Service",
                 version = "1.0",
-                description = "Store Service API"
+                description = "HQ Service API"
         )
 )
 

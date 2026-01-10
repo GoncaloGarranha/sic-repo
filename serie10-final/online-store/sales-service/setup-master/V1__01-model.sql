@@ -1,8 +1,34 @@
+/*
+MIT License
+Copyright (c) 2025, Nuno Datia, ISEL
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Create schemas
+CREATE SCHEMA IF NOT EXISTS privacy;
+CREATE SCHEMA IF NOT EXISTS shared;
+CREATE SCHEMA IF NOT EXISTS hq;
+CREATE SCHEMA IF NOT EXISTS store;
 
 DO $$
 BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'store_online') THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'store_online_sub') THEN
 CREATE ROLE store_online_sub WITH LOGIN REPLICATION PASSWORD 'store_online_password';
 END IF;
 END$$;
@@ -11,6 +37,9 @@ GRANT USAGE ON SCHEMA shared TO store_online_sub;
 GRANT USAGE ON SCHEMA store TO store_online_sub;
 GRANT USAGE ON SCHEMA hq TO store_online_sub;
 
+--------------------------------------------------------------------------------
+--- CUSTOMERS (privacy.customers) - Local table with PII
+--------------------------------------------------------------------------------
 DROP TABLE IF EXISTS privacy.customers CASCADE;
 CREATE TABLE IF NOT EXISTS privacy.customers (
     customer_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,7 +52,7 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
     updated_at   TIMESTAMPTZ(3) NOT NULL
 );
 
--- Fragmentação vertical (sem nome/telefone/email)
+-- Vertical fragmentation (without name/phone/email)
 DROP TABLE IF EXISTS shared.customer_profile CASCADE;
 CREATE TABLE IF NOT EXISTS shared.customer_profile (
    customer_id UUID PRIMARY KEY,
@@ -102,11 +131,12 @@ CREATE TABLE IF NOT EXISTS hq.store (
     updated_at TIMESTAMPTZ(3) NOT NULL
 );
 
-DROP SUBSCRIPTION IF EXISTS sub_store_online;
-CREATE SUBSCRIPTION sub_store_online
-    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password' -- hq_pub is the publishing user
-    PUBLICATION pub_store_to_store -- Name of the HQ PUBLICATION
-    WITH (copy_data = true, create_slot = true, enabled = true);
+-- Subscription to HQ (commented out - enable when HQ service is available)
+-- DROP SUBSCRIPTION IF EXISTS sub_store_online;
+-- CREATE SUBSCRIPTION sub_store_online
+--     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
+--     PUBLICATION pub_store_to_store
+--     WITH (copy_data = true, create_slot = true, enabled = true);
 
 --------------------------------------------------------------------------------
 --- PRODUCTS AND PRICES (PUBLISHER at HQ, SUBSCRIBER at stores)
@@ -133,17 +163,18 @@ CREATE TABLE hq.store_price_override (
      PRIMARY KEY (store_id, product_id)
 );
 
-DROP SUBSCRIPTION IF EXISTS sub_product;
-CREATE SUBSCRIPTION sub_product
-    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
-    PUBLICATION pub_product_to_store
-    WITH (copy_data = true, create_slot = true, enabled = true);
+-- Subscriptions to HQ (commented out - enable when HQ service is available)
+-- DROP SUBSCRIPTION IF EXISTS sub_product;
+-- CREATE SUBSCRIPTION sub_product
+--     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
+--     PUBLICATION pub_product_to_store
+--     WITH (copy_data = true, create_slot = true, enabled = true);
 
-DROP SUBSCRIPTION IF EXISTS sub_price_override;
-CREATE SUBSCRIPTION sub_price_override
-    CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
-    PUBLICATION pub_price_override_to_store
-    WITH (copy_data = true, create_slot = true, enabled = true);
+-- DROP SUBSCRIPTION IF EXISTS sub_price_override;
+-- CREATE SUBSCRIPTION sub_price_override
+--     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
+--     PUBLICATION pub_price_override_to_store
+--     WITH (copy_data = true, create_slot = true, enabled = true);
 
 --------------------------------------------------------------------------------
 --- SALES (PUBLISHER at store, SUBSCRIBER at HQ)
@@ -163,10 +194,10 @@ CREATE TABLE IF NOT EXISTS store.sales (
     total_gross    NUMERIC(12,2) NOT NULL CHECK (total_gross >= 0),
     total_net      NUMERIC(12,2) NOT NULL CHECK (total_net >= 0),
     total_tax      NUMERIC(12,2) NOT NULL CHECK (total_tax >= 0),
-    -- Payment tracking (references payment.payments table)
+    -- Payment tracking (references payment service transactions)
     payment_status         TEXT,         -- PENDING, SUCCESS, FAILED, REFUNDED
     payment_method         TEXT,         -- card, PayPal, cash, etc
-    payment_transaction_id VARCHAR(256), -- Reference to payment.payments.transaction
+    payment_transaction_id VARCHAR(256), -- Reference to external payment service
     created_at     TIMESTAMPTZ(3) NOT NULL,
     updated_at     TIMESTAMPTZ(3) NOT NULL
 );
@@ -177,13 +208,12 @@ CREATE PUBLICATION pub_sales FOR TABLE store.sales;
 GRANT USAGE ON SCHEMA store TO store_online_sub;
 GRANT SELECT ON store.sales TO store_online_sub;
 
-
 --------------------------------------------------------------------------------
 --- SALE_ITEM (PUBLISHER at store, SUBSCRIBER at HQ)
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS store.sale_item CASCADE;
 CREATE TABLE IF NOT EXISTS store.sale_item (
-                                               sale_item_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sale_item_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     discount_amount NUMERIC(12,2)  NOT NULL CHECK (discount_amount >= 0),
     line_total      NUMERIC(12,2)  NOT NULL CHECK (line_total >= 0),
     product_id      UUID           NOT NULL REFERENCES hq.product(product_id),
@@ -192,7 +222,7 @@ CREATE TABLE IF NOT EXISTS store.sale_item (
     tax_rate_pct    NUMERIC(5,2)   NOT NULL CHECK (tax_rate_pct >= 0),
     unit_price      NUMERIC(12,2)  NOT NULL CHECK (unit_price >= 0),
     created_at      TIMESTAMPTZ(3) NOT NULL
-    );
+);
 
 DROP PUBLICATION IF EXISTS pub_sale_item;
 CREATE PUBLICATION pub_sale_item FOR TABLE store.sale_item;
@@ -211,40 +241,6 @@ CREATE TABLE public.sagalog (
     created_at timestamp WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT sagalog_pkey PRIMARY KEY (id)
 );
-
------------------------------------------------------------------------------------
---- CREDIT CARD AND PAYMENT TABLES (LOCAL IN PAYMENT SERVICE)
------------------------------------------------------------------------------------
-
--- Credit cards linked directly to privacy.customers (no duplicate customer table)
-DROP TABLE IF EXISTS payment.creditcard CASCADE;
-CREATE TABLE payment.creditcard (
-    creditcard_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    customer_id UUID NOT NULL REFERENCES privacy.customers(customer_id),
-    cardnumber VARCHAR(19) UNIQUE NOT NULL,
-    card_type VARCHAR(50) NOT NULL,  -- VISA, MASTERCARD, AMEX, DISCOVER, OTHER
-    plafond NUMERIC(10,2) DEFAULT 1000.00 CHECK (plafond >= 0),
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT check_card_type CHECK (card_type IN ('VISA', 'MASTERCARD', 'AMEX', 'DISCOVER', 'OTHER'))
-);
-
--- Payment transactions (used by payment-service)
-DROP TABLE IF EXISTS payment.payments CASCADE;
-CREATE TABLE payment.payments (
-    id BIGSERIAL PRIMARY KEY,
-    creditcard_id UUID NOT NULL REFERENCES payment.creditcard(creditcard_id),
-    amount NUMERIC(10,2) NOT NULL,
-    issuer VARCHAR(256) NOT NULL,
-    transaction VARCHAR(256) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ
-);
-
--- Index for fast lookup by customer and credit card
-CREATE INDEX idx_creditcard_customer ON payment.creditcard(customer_id);
-CREATE INDEX idx_payment_creditcard ON payment.payments(creditcard_id);
 
 --------------------------------------------------------------------------------
 --- PERFORMANCE INDEXES ON FOREIGN KEYS

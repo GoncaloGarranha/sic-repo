@@ -2,9 +2,9 @@ spring:
   debug: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5436/online_store
+    url: jdbc:postgresql://localhost:5437/payment_db
     username: postgres
-    password: a_passwd234
+    password: payment_passwd123
 
   jpa:
     show-sql: true

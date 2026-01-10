@@ -9,7 +9,7 @@ public class StoreMapper {
                 store.getId(),
                 store.getCode(),
                 store.getName(),
-                store.getCity(),
+                store.getAddress(),
                 store.getPhone(),
                 store.getTimezone()
         );

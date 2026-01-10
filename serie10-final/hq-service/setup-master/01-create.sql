@@ -54,7 +54,6 @@ CREATE TABLE IF NOT EXISTS hq.store (
     store_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- auto-increment
     code       TEXT NOT NULL UNIQUE,
     store_name TEXT NOT NULL,
-    city       TEXT,
     address    TEXT,
     phone      TEXT,
     timezone   TEXT,
@@ -98,7 +97,7 @@ CREATE TABLE hq.store_price_override (
 GRANT SELECT ON hq.store_price_override TO hq_pub;
 
 DROP PUBLICATION IF EXISTS pub_price_override_to_store;
-CREATE PUBLICATION pub_price_override_to_store FOR TABLE hq.store_price_override;*/
+CREATE PUBLICATION pub_price_override_to_store FOR TABLE hq.store_price_override;
 
 --------------------------------------------------------------------------------
 --- SALES,

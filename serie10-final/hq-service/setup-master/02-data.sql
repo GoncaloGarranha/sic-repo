@@ -7,14 +7,14 @@ SELECT arr[1 + (random() * (array_length(arr,1)-1))::int]
 $$;
 
 -- === 1) STORES ===============================================================
-WITH s(code, store_name, city, phone, tz) AS (
+WITH s(code, store_name, address, phone, tz) AS (
     VALUES
-        ('ST-001','Chiado Store','Lisbon','+351210000001','Europe/Lisbon'),
-        ('ST-002','Porto Store','Porto','+351220000002','Europe/Lisbon'),
-        ('ST-003','Faro Store','Faro','+351289000003','Europe/Lisbon')
+        ('ST-001','Chiado Store','Rua Garrett 50, Lisboa','+351210000001','Europe/Lisbon'),
+        ('ST-002','Porto Store','Rua de Santa Catarina 400, Porto','+351220000002','Europe/Lisbon'),
+        ('ST-003','Faro Store','Rua de Santo António 10, Faro','+351289000003','Europe/Lisbon')
 )
-INSERT INTO hq.store (code, store_name, city, phone, timezone)
-SELECT code, store_name, city, phone, tz FROM s
+INSERT INTO hq.store (code, store_name, address, phone, timezone)
+SELECT code, store_name, address, phone, tz FROM s
 ON CONFLICT (code) DO NOTHING
 RETURNING store_id, code;
 

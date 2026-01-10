@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "hq-service-2026-01-08",
     "name": "HeadQuarter Service API",
-    "description": "Complete API collection for the HQ Service.\n\nIncludes:\n- Authorization (X-API-KEY)\n- Catalog & Store management\n- Automated variable capturing\n- Negative testing (401, 404, 400)",
+    "description": "Complete API collection for the HQ Service.\n\nIncludes:\n- Authorization (X-API-KEY)\n- Inventory & Store management\n- Health Check\n- Error testing (401, 404, 400)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -14,7 +14,7 @@
   },
   "item": [
     {
-      "name": "1. Catalog & Stores (200 OK)",
+      "name": "1. Inventory & Stores (200 OK)",
       "item": [
         {
           "name": "Get All Products",
@@ -26,8 +26,8 @@
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "var data = pm.response.json();",
                   "if(data.length > 0) {",
-                  "    pm.collectionVariables.set('active_sku', data[0].sku);",
-                  "    pm.collectionVariables.set('active_product_id', data[0].id);",
+                  "    pm.collectionVariables.set('sku', data[0].sku);",
+                  "    pm.collectionVariables.set('product_id', data[0].id);",
                   "}"
                 ]
               }
@@ -42,7 +42,7 @@
           "name": "Get Product by SKU",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/products/{{active_sku}}", "host": ["{{baseUrl}}"], "path": ["hq", "products", "{{active_sku}}"] }
+            "url": { "raw": "{{baseUrl}}/hq/products/{{sku}}", "host": ["{{baseUrl}}"], "path": ["hq", "products", "{{sku}}"] }
           }
         },
         {
@@ -55,8 +55,8 @@
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "var data = pm.response.json();",
                   "if(data.length > 0) {",
-                  "    pm.collectionVariables.set('active_store_code', data[0].code);",
-                  "    pm.collectionVariables.set('active_store_id', data[0].id);",
+                  "    pm.collectionVariables.set('store_code', data[0].code);",
+                  "    pm.collectionVariables.set('store_id', data[0].id);",
                   "}"
                 ]
               }
@@ -71,13 +71,13 @@
           "name": "Get Store by Code",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/stores/{{active_store_code}}", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{active_store_code}}"] }
+            "url": { "raw": "{{baseUrl}}/hq/stores/{{store_code}}", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{store_code}}"] }
           }
         }
       ]
     },
     {
-      "name": "2. Sales & Analytics",
+      "name": "2. Sales & Clients",
       "item": [
         {
           "name": "Get All Customers",
@@ -90,7 +90,7 @@
           "name": "Get Sales by Store ID",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/stores/{{active_store_id}}/sales", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{active_store_id}}", "sales"] }
+            "url": { "raw": "{{baseUrl}}/hq/stores/{{store_id}}/sales", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{store_id}}", "sales"] }
           }
         },
         {
@@ -103,8 +103,29 @@
       ]
     },
     {
-      "name": "3. Security & Validation Errors",
+      "name": "3. Security, Errors & Health Check",
       "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('HQ Service is UP', () => {",
+                  "    var data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/hq/health", "host": ["{{baseUrl}}"], "path": ["hq", "health"] }
+          }
+        },
         {
           "name": "401 - Missing API Key",
           "event": [
@@ -117,13 +138,13 @@
           }
         },
         {
-          "name": "400 - Bad Store Format (S-ABC)",
+          "name": "400 - Bad Store Format (ST-ABC)",
           "event": [
             { "listen": "test", "script": { "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"] } }
           ],
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/stores/S-ABC", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "S-ABC"] }
+            "url": { "raw": "{{baseUrl}}/hq/stores/ST-ABC", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "ST-ABC"] }
           }
         },
         {
@@ -137,13 +158,13 @@
           }
         },
         {
-          "name": "404 - Store Not Found (S999)",
+          "name": "404 - Store Not Found (ST-999)",
           "event": [
             { "listen": "test", "script": { "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"] } }
           ],
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/stores/S999", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "S999"] }
+            "url": { "raw": "{{baseUrl}}/hq/stores/ST-999", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "ST-999"] }
           }
         },
         {
@@ -162,9 +183,9 @@
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8084", "type": "string" },
     { "key": "apiKey", "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9", "type": "string" },
-    { "key": "active_sku", "value": "P0001" },
-    { "key": "active_product_id", "value": "1" },
-    { "key": "active_store_code", "value": "S001" },
-    { "key": "active_store_id", "value": "1" }
+    { "key": "sku", "value": "P0001" },
+    { "key": "product_id", "value": "1" },
+    { "key": "store_code", "value": "ST-001" },
+    { "key": "store_id", "value": "1" }
   ]
 }

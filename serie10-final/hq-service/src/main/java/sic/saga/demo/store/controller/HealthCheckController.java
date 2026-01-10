@@ -23,21 +23,33 @@ SOFTWARE.
 */
 package sic.saga.demo.store.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @RestController
-@RequestMapping("/store-service/healthy")
+@RequestMapping("/hq")
 public class HealthCheckController {
 
     private Logger __logger = LoggerFactory.getLogger(getClass());
 
-    @GetMapping
-    public void healthCheck() {
-        __logger.info("Store health check called. Status OK.");
+    @Operation(summary = "Health check endpoint.")
+    @ApiResponse(responseCode = "200", description = "Health check OK.")
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, String>> healthCheck() {
+        __logger.info("HeadQuarters health check called. Status OK.");
+        Map<String, String> response = new HashMap<>();
+        response.put("status", "UP");
+
+        return ResponseEntity.ok(response);
     }
 
 }

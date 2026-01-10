@@ -24,30 +24,21 @@ GRANT USAGE ON SCHEMA shared TO hq_pub;
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS shared.customers CASCADE;
 CREATE TABLE shared.customers (
-    customer_id BIGINT  PRIMARY KEY,
-    address     TEXT,
-    email        TEXT,  
-    customer_name TEXT,     
-    nif         TEXT,
-    phone        TEXT,   
-    created_at  TIMESTAMPTZ DEFAULT now(),
-    updated_at  TIMESTAMPTZ DEFAULT now()
+     customer_id BIGINT  PRIMARY KEY,
+     address     TEXT,
+     email        TEXT,
+     customer_name TEXT,
+     nif         TEXT,
+     phone        TEXT,
+     created_at  TIMESTAMPTZ DEFAULT now(),
+     updated_at  TIMESTAMPTZ DEFAULT now()
 );
 
-/*DROP SUBSCRIPTION IF EXISTS sub_customer;
+DROP SUBSCRIPTION IF EXISTS sub_customer;
 CREATE SUBSCRIPTION sub_customer
-    CONNECTION 'host=sic-sales-multi-pg-store-a-1 port=5432 dbname=postgres user=store_a_sub password=store_a_password'
+    CONNECTION 'host=store-db port=5432 dbname=postgres user=rep_user password=rep_password'
     PUBLICATION pub_customers_to_hq
     WITH (copy_data = true, create_slot = true, enabled = true);
-
-DROP SUBSCRIPTION IF EXISTS sub_customer_b;
-CREATE SUBSCRIPTION sub_customer_b
-    CONNECTION 'host=sic-sales-multi-pg-store-b-1 port=5432 dbname=postgres user=store_b_sub password=store_b_password'
-    PUBLICATION pub_customers_to_hq
-    WITH (copy_data = true, create_slot = true, enabled = true);
-
-CREATE OR REPLACE VIEW hq.customers AS
-SELECT * FROM shared.customer_profile;*/
 
 --------------------------------------------------------------------------------
 --- LOJA
@@ -93,10 +84,10 @@ CREATE PUBLICATION pub_product_to_store FOR TABLE hq.product;
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS store.sales CASCADE;
 CREATE TABLE store.sales (
-    sale_id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sale_id       BIGINT PRIMARY KEY,
     channel       TEXT NOT NULL,
     currency      TEXT NOT NULL,
-    customer_id   BIGINT REFERENCES shared.customer_profile(customer_id),
+    customer_id   BIGINT REFERENCES shared.customers(customer_id),
     sale_datetime TIMESTAMPTZ(3) NOT NULL,
     sale_number   TEXT NOT NULL,
     status        TEXT NOT NULL,
@@ -109,20 +100,11 @@ CREATE TABLE store.sales (
     updated_at     TIMESTAMPTZ DEFAULT now()
 );
 
-
-/*
 DROP SUBSCRIPTION IF EXISTS sub_sales_a;
 CREATE SUBSCRIPTION sub_sales_a
-    CONNECTION 'host=sic-sales-multi-pg-store-a-1 port=5432 dbname=postgres user=store_a_sub password=store_a_password'
+    CONNECTION 'host=store-db port=5432 dbname=postgres user=rep_user password=rep_password'
     PUBLICATION pub_sales
     WITH (copy_data = true, create_slot = true, enabled = true);
-
-
-DROP SUBSCRIPTION IF EXISTS sub_sales_b;
-CREATE SUBSCRIPTION sub_sales_b
-    CONNECTION 'host=sic-sales-multi-pg-store-b-1 port=5432 dbname=postgres user=store_b_sub password=store_b_password'
-    PUBLICATION pub_sales
-    WITH (copy_data = true, create_slot = true, enabled = true);*/
 
 --------------------------------------------------------------------------------
 --- PAYMENTS (PUBLISHER na loja, SUBSCRIBER no HQ)

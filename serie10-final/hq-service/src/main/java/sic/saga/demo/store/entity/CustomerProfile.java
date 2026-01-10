@@ -11,6 +11,9 @@ public class CustomerProfile {
     @Column(name = "customer_id")
     private Long id;
 
+    @Column(name="email")
+    private String email;
+
     @Column(name = "address")
     private String address;
 
@@ -25,8 +28,9 @@ public class CustomerProfile {
 
     protected CustomerProfile() {}
 
-    public CustomerProfile(Long id, String address, String nif, Instant createdAt, Instant updatedAt) {
+    public CustomerProfile(Long id, String email, String address, String nif, Instant createdAt, Instant updatedAt) {
         this.id = id;
+        this.email = email;
         this.address = address;
         this.nif = nif;
         this.createdAt = createdAt;
@@ -34,6 +38,7 @@ public class CustomerProfile {
     }
 
     public Long getId() { return id; }
+    public String getEmail() { return email; }
     public String getAddress() { return address; }
     public String getNif() { return nif; }
     public Instant getCreatedAt() { return createdAt; }

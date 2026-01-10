@@ -8,6 +8,7 @@ public class CustomerProfileMapper {
         return new CustomerProfileDTO(
                 customer.getId(),
                 customer.getAddress(),
+                customer.getEmail(),
                 customer.getNif()
         );
     }

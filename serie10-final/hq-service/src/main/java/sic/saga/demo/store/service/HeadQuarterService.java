@@ -156,8 +156,8 @@ public class HeadQuarterService {
     }
 
     @Transactional(readOnly = true)
-    public List<Sale> getSalesByStore(Long storeId) {
-        return saleRepository.findByStoreId(storeId);
+    public List<Sale> getSalesByStore(String code) {
+        return saleRepository.findByStoreCode(code);
     }
 
     @Transactional(readOnly = true)

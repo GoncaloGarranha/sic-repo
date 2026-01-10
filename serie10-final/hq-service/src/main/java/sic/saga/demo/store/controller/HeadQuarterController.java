@@ -149,8 +149,8 @@ public class HeadQuarterController {
     }
 
     /**
-     * Fetches sales by store ID.
-     * @param storeId The ID of the store.
+     * Fetches sales by store code.
+     * @param code The code of the store.
      * @return A list of SaleDTO representing the sales of the specified store.
      */
     @Operation(summary = "Get sales by store.")
@@ -159,9 +159,9 @@ public class HeadQuarterController {
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = SaleDTO.class)))),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
-    @GetMapping("/stores/{storeId}/sales")
-    public List<SaleDTO> getSalesByStore(@PathVariable Long storeId) {
-        return hqService.getSalesByStore(storeId)
+    @GetMapping("/stores/{code}/sales")
+    public List<SaleDTO> getSalesByStore(@PathVariable String code) {
+        return hqService.getSalesByStore(code)
                 .stream()
                 .map(SaleMapper::toDTO)
                 .collect(Collectors.toList());

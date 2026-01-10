@@ -22,11 +22,14 @@ GRANT USAGE ON SCHEMA shared TO hq_pub;
 --------------------------------------------------------------------------------
 --- Clientes (PUBLISHER na loja, SUBSCRIBER no HQ)
 --------------------------------------------------------------------------------
-DROP TABLE IF EXISTS shared.customer_profile CASCADE;
-CREATE TABLE shared.customer_profile (
-    customer_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+DROP TABLE IF EXISTS shared.customers CASCADE;
+CREATE TABLE shared.customers (
+    customer_id BIGINT  PRIMARY KEY,
     address     TEXT,
+    email        TEXT,  
+    customer_name TEXT,     
     nif         TEXT,
+    phone        TEXT,   
     created_at  TIMESTAMPTZ DEFAULT now(),
     updated_at  TIMESTAMPTZ DEFAULT now()
 );
@@ -84,20 +87,6 @@ GRANT SELECT ON hq.product TO hq_pub;
 
 DROP PUBLICATION IF EXISTS pub_product_to_store;
 CREATE PUBLICATION pub_product_to_store FOR TABLE hq.product;
-
-DROP TABLE IF EXISTS hq.store_price_override;
-CREATE TABLE hq.store_price_override (
-    product_id  BIGINT NOT NULL REFERENCES hq.product(product_id),
-    store_id    BIGINT NOT NULL REFERENCES hq.store(store_id),
-    local_price NUMERIC(10,2) NOT NULL,
-    updated_at  TIMESTAMPTZ DEFAULT now(),
-    PRIMARY KEY (store_id, product_id)
-);
-
-GRANT SELECT ON hq.store_price_override TO hq_pub;
-
-DROP PUBLICATION IF EXISTS pub_price_override_to_store;
-CREATE PUBLICATION pub_price_override_to_store FOR TABLE hq.store_price_override;
 
 --------------------------------------------------------------------------------
 --- SALES,

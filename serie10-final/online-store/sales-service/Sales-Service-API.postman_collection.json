@@ -55,7 +55,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"Maria Silva\",\n  \"customerEmail\": \"maria.silva@email.com\",\n  \"cardId\": \"4111111111111111\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"LAPTOP-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 999.99\n    },\n    {\n      \"sku\": \"MOUSE-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 29.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"Maria Silva\",\n  \"customerEmail\": \"maria.silva@email.com\",\n  \"cardNumber\": \"4111111111111111\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"LAPTOP-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 999.99\n    },\n    {\n      \"sku\": \"MOUSE-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 29.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",
@@ -104,7 +104,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"João Santos\",\n  \"customerEmail\": \"joao.santos@email.com\",\n  \"cardId\": \"5555555555554444\",\n  \"issuer\": \"MASTERCARD\",\n  \"items\": [\n    {\n      \"sku\": \"PHONE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 799.99\n    },\n    {\n      \"sku\": \"CASE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 19.99\n    },\n    {\n      \"sku\": \"CHARGER-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 24.99\n    },\n    {\n      \"sku\": \"HEADPHONES-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"João Santos\",\n  \"customerEmail\": \"joao.santos@email.com\",\n  \"cardNumber\": \"5555555555554444\",\n  \"issuer\": \"MASTERCARD\",\n  \"items\": [\n    {\n      \"sku\": \"PHONE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 799.99\n    },\n    {\n      \"sku\": \"CASE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 19.99\n    },\n    {\n      \"sku\": \"CHARGER-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 24.99\n    },\n    {\n      \"sku\": \"HEADPHONES-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",
@@ -152,7 +152,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"Ana Costa\",\n  \"customerEmail\": \"ana.costa@email.com\",\n  \"cardId\": \"378282246310005\",\n  \"issuer\": \"AMEX\",\n  \"items\": [\n    {\n      \"sku\": \"OUT-OF-STOCK-ITEM\",\n      \"quantity\": 999,\n      \"unitPrice\": 99.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"Ana Costa\",\n  \"customerEmail\": \"ana.costa@email.com\",\n  \"cardNumber\": \"378282246310005\",\n  \"issuer\": \"AMEX\",\n  \"items\": [\n    {\n      \"sku\": \"OUT-OF-STOCK-ITEM\",\n      \"quantity\": 999,\n      \"unitPrice\": 99.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",
@@ -200,7 +200,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"Pedro Alves\",\n  \"customerEmail\": \"pedro.alves@email.com\",\n  \"cardNumber\": \"4000000000000002\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"TABLET-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 599.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"Pedro Alves\",\n  \"customerEmail\": \"pedro.alves@email.com\",\n  \"cardNumber\": \"4000000000000002\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"P0007\",\n      \"quantity\": 1,\n      \"unitPrice\": 599.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",

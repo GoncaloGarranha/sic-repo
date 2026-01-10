@@ -39,6 +39,7 @@ import sic.saga.demo.stock.entity.Product;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -48,6 +49,10 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Service
 public class StockService {
+
+    // Regex patterns for validation
+    private static final Pattern STORE_CODE_PATTERN = Pattern.compile("^ST-\\d{3}$");
+    private static final Pattern SKU_PATTERN = Pattern.compile("^P\\d{4}$");
 
     @Autowired
     private InventoryRepository inventoryRepository;
@@ -59,11 +64,30 @@ public class StockService {
     private StoreRepository storeRepository;
 
     /**
+     * Validates store code format (ST-XXX)
+     */
+    private void validateStoreCodeFormat(String storeCode) {
+        if (storeCode == null || !STORE_CODE_PATTERN.matcher(storeCode).matches()) {
+            throw new InvalidStoreCodeFormatException(storeCode);
+        }
+    }
+
+    /**
+     * Validates SKU format (PXXXX)
+     */
+    private void validateSkuFormat(String sku) {
+        if (sku == null || !SKU_PATTERN.matcher(sku).matches()) {
+            throw new InvalidSkuFormatException(sku);
+        }
+    }
+
+    /**
      * Returns the stock of a given product across all stores.
      */
 
     @Transactional(readOnly = true)
     public List<Inventory> inventoryBySKU(String sku) {
+        validateSkuFormat(sku);
 
         Product product = productRepository.findBySku(sku)
                 .orElseThrow(() -> new ProductNotFoundException(sku));
@@ -76,6 +100,8 @@ public class StockService {
      */
     @Transactional(readOnly = true)
     public Inventory inventoryByStoreAndSKU(String storeCode, String sku) {
+        validateStoreCodeFormat(storeCode);
+        validateSkuFormat(sku);
 
         Store store = storeRepository.findByCode(storeCode)
                 .orElseThrow(() -> new StoreNotFoundException(storeCode));
@@ -93,6 +119,8 @@ public class StockService {
      */
     @Transactional
     public Inventory updateStock(String storeCode, String sku, int quantity) {
+        validateStoreCodeFormat(storeCode);
+        validateSkuFormat(sku);
 
         if (quantity < 0) {
             throw new InvalidQuantityException(quantity);
@@ -123,6 +151,8 @@ public class StockService {
 
     @Transactional
     public Inventory decreaseStock(String storeCode, String sku, int quantity) {
+        validateStoreCodeFormat(storeCode);
+        validateSkuFormat(sku);
 
         if (quantity <= 0) {
             throw new InvalidQuantityException(quantity);

@@ -48,6 +48,24 @@ O ficheiro docker-compose.yml foi adaptado a partir da versão original, substit
 
 Foi criado um Postman Environment com variáveis configuráveis para o host e a porta do Stock Service, permitindo reutilizar os mesmos pedidos em diferentes ambientes sem necessidade de alterar os URLs.
 
+Arquitetura de Replicação de Dados - SQL Pub/Sub
+
+O Stock Service mantém uma única base de dados centralizada que agrega o inventário de todas as lojas físicas. A sincronização de dados entre as bases de dados locais das lojas e a base de dados central do Stock Service é realizada através de um mecanismo de publish/subscribe ao nível de SQL (PostgreSQL Logical Replication).
+
+Esta abordagem permite que:
+
+1. Cada loja física opere de forma autónoma com a sua base de dados local, garantindo disponibilidade mesmo em caso de falha de comunicação com o sistema central.
+
+2. As alterações de inventário nas lojas (vendas, receções, ajustes) sejam propagadas automaticamente para a base de dados central do Stock Service através de replicação lógica, sem necessidade de chamadas HTTP explícitas.
+
+3. O Stock Service mantenha uma visão consolidada e consistente (eventual consistency) do inventário global, servindo como fonte de verdade para consultas de stock por parte do HQ e do Online Store.
+
+4. O acoplamento entre lojas e Stock Service seja mantido ao nível de dados e não ao nível de serviços, aumentando a resiliência e tolerância a falhas do sistema.
+
+A comunicação via VPN garante a segurança da replicação de dados entre as lojas físicas e o sistema central, protegendo informação sensível de inventário durante o processo de sincronização.
+
+Este modelo de consistência eventual é adequado ao contexto de retalho, onde pequenos atrasos na propagação de informação de stock não comprometem a operação do negócio, e onde a autonomia das lojas físicas é prioritária face à consistência imediata.
+
 Diagnóstico e Resolução de Problemas na Recuperação de Inventário
 
 Durante a implementação do endpoint Get Inventory by Product, verificou-se inicialmente que a resposta devolvida pela API continha valores inesperados a null, nomeadamente nos campos storeCode e productSku, apesar de os restantes valores quantitativos (qtyOnHand e safetyStock) serem corretamente apresentados.
@@ -101,3 +119,45 @@ Utilizar logs como ferramenta principal de diagnóstico;
 Respeitar as boas práticas de modelação de entidades JPA, evitando cópias defensivas em objetos geridos pelo ORM.
 
 Os endpoints POST foram ajustados para receber dados através de objetos DTO no corpo da requisição (@RequestBody), evitando o uso inadequado de @RequestParam para operações de escrita. Esta abordagem melhora a clareza do contrato da API, facilita a evolução futura e mantém a responsabilidade da validação e das regras de negócio na camada de serviço.
+
+Gestão de Stock para Vendas Online vs Lojas Físicas
+
+O Stock Service suporta dois cenários distintos de consulta de inventário, refletindo a realidade de sistemas de retalho omnicanal:
+
+1. Consulta de stock por loja física (endpoint /inventory/store/{storeCode}/product/{sku}):
+   - Retorna o stock disponível numa loja física específica (ex: ST-001 = Loja de Lisboa)
+   - Utilizado pelo HQ para monitorização de stock por loja
+   - Utilizado pelas próprias lojas para gestão do seu inventário local
+
+2. Consulta de stock total agregado (endpoint /inventory/product/{sku}/total):
+   - Retorna a soma do stock disponível em todas as lojas físicas
+   - Especificamente desenhado para suportar vendas online
+   - Permite à Online Store verificar disponibilidade global do produto antes de apresentar ao cliente
+
+Exemplo prático:
+- ST-001 (Lisboa): 80 unidades de P0001
+- ST-002 (Porto): 45 unidades de P0001
+- ST-003 (Faro): 20 unidades de P0001
+- Endpoint /total retorna: 145 unidades disponíveis no sistema
+
+O método decreaseStock aceita um storeCode, permitindo que a Online Store especifique de que loja física pretende abater o stock. Esta abordagem suporta cenários de fulfillment onde:
+
+Fluxo completo de uma venda online:
+1. Cliente acede à Online Store e pesquisa produto P0001
+2. Online Store consulta GET /inventory/product/P0001/total → vê que há 145 unidades disponíveis
+3. Online Store apresenta "Produto disponível - 145 unidades em stock"
+4. Cliente adiciona 2 unidades ao carrinho e procede ao checkout
+5. Online Store decide de que loja física vai abater o stock (pode ser a mais próxima da morada de entrega do cliente, a com mais stock para balanceamento, etc.)
+6. Online Store executa POST /inventory/decrease com { storeCode: "ST-002", sku: "P0001", quantity: 2 }
+7. Stock da loja ST-002 (Porto) é reduzido de 45 para 43 unidades
+8. Stock total do sistema passa de 145 para 143 unidades
+
+Esta separação mantém a flexibilidade do sistema, evitando a necessidade de criar "lojas virtuais" ou "armazéns centrais" dedicados exclusivamente para o canal online. O stock físico permanece nas lojas reais, e a Online Store atua como um canal de venda adicional que consome stock das mesmas lojas que servem clientes presenciais.
+
+Vantagens desta abordagem:
+- Aproveitamento máximo do stock existente (omnicanal verdadeiro)
+- Possibilidade de fulfillment local (ship-from-store)
+- Redução de custos de armazenamento (sem necessidade de armazém central dedicado)
+- Flexibilidade para escolher origem do stock baseada em critérios de negócio (proximidade, balanceamento, etc.)
+
+O modelo atual assume consistência eventual e não implementa mecanismos de reserva temporária de stock. Em cenários de elevada concorrência, isto pode resultar em overselling. Para ambientes de produção, seria necessário adicionar um sistema de reservas com timeout, garantindo que o stock consultado pela Online Store é efetivamente reservado durante o processo de checkout, evitando que duas vendas simultâneas (uma online e outra presencial na mesma loja) resultem em stock negativo.

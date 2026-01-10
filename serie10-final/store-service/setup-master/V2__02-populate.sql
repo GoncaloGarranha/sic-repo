@@ -8,65 +8,78 @@ LANGUAGE sql IMMUTABLE STRICT AS $$
   SELECT arr[1 + (random() * (array_length(arr,1)-1))::int]
 $$;
 
+ -------------------------------CUSTOMERS --------------------------------
+INSERT INTO shared.customers (address, email, customer_name, nif, phone)
+VALUES (
+           'Rua da Liberdade, nº 10, Lisboa',
+           'joao.silva@email.com',
+           'João Silva',
+           '123456789',
+           '+351 912 345 678'
+       );
 
--- === 1) STORES ===============================================================
-WITH s(code, name, address, phone, tz) AS (
-  VALUES
-    ('ST-001','Chiado Store','Rua Garrett 50, Lisboa','+351210000001','Europe/Lisbon'),
-    ('ST-002','Porto Store','Rua de Santa Catarina 400, Porto','+351220000002','Europe/Lisbon'),
-    ('ST-003','Faro Store','Rua de Santo António 10, Faro','+351289000003','Europe/Lisbon')
+-- Inserir um segundo cliente para garantir volume de teste
+INSERT INTO shared.customers (address, email, customer_name, nif, phone)
+VALUES (
+           'Avenida dos Aliados, nº 5, Porto',
+           'maria.ferreira@email.com',
+           'Maria Ferreira',
+           '987654321',
+           '+351 922 987 654'
+       );
+
+  -------------------------------Sales --------------------------------
+INSERT INTO store.sales (
+    channel,
+    currency,
+    customer_id,
+    sale_datetime,
+    sale_number,
+    status,
+    store_id,
+    total_discount,
+    total_gross,
+    total_net,
+    total_tax
 )
-INSERT INTO retail.stores (code, name, address, phone, timezone)
-SELECT code, name, address, phone, tz FROM s
-ON CONFLICT (code) DO NOTHING
-RETURNING store_id, code;
--- END helpers 
+SELECT
+    'Physical Store',
+    'EUR',
+    (SELECT customer_id FROM shared.customers WHERE nif = '123456789' LIMIT 1), -- João Silva
+    now(),
+    'SALE-2026-001',
+    'COMPLETED',
+    (SELECT store_id FROM hq.store WHERE code = 'ST-001' LIMIT 1), -- Chiado Store
+    0.00,
+    100.00,
+    81.30,
+    18.70;
 
--- PRODUCTS 
-WITH p(sku, name, description) AS (
-  SELECT
-    'P' || to_char(i, 'FM0000') AS sku,
-    CASE
-      WHEN i<=4 THEN 'Basic Tee '||i
-      WHEN i<=8 THEN 'Denim Jeans '||(i-4)
-      ELSE 'Sneakers '||(i-8)
-    END,
-    CASE
-      WHEN i<=4 THEN '100% cotton tee'
-      WHEN i<=8 THEN 'Regular fit denim'
-      ELSE 'Comfort sneakers'
-    END
-  FROM generate_series(1,12) AS g(i)
+INSERT INTO store.sales (
+    channel,
+    currency,
+    customer_id,
+    sale_datetime,
+    sale_number,
+    status,
+    store_id,
+    total_discount,
+    total_gross,
+    total_net,
+    total_tax
 )
-INSERT INTO retail.products (sku, name, description)
-SELECT sku, name, description FROM p
-ON CONFLICT (sku) DO NOTHING; -- WARNING This is for demonstration purposes only. Errors should not be ignored!!!!
-
--- PRICES (global default, no overlaps)
--- Effective from Jan 1, 2025 onward
-WITH base AS (
-  SELECT product_id,
-         -- simple price bands
-         CASE
-           WHEN name ILIKE 'Basic Tee%' THEN 9.99
-           WHEN name ILIKE 'Denim Jeans%' THEN 39.90
-           ELSE 59.00
-         END AS price
-  FROM retail.products
-)
-INSERT INTO retail.prices (product_id, store_id, price, effective)
-SELECT product_id, NULL, price, daterange('2025-01-01'::date, NULL, '[)')
-FROM base
-ON CONFLICT DO NOTHING;
-
--- store-specific overrides
-INSERT INTO retail.prices (product_id, store_id, price, effective)
-SELECT p.product_id, s.store_id, b.price * 0.95, daterange('2025-08-01', NULL, '[)')
-FROM retail.products p
-JOIN retail.stores s ON s.code = 'ST-002'
-JOIN (SELECT product_id, price FROM retail.prices WHERE store_id IS NULL) b USING (product_id)
-WHERE p.name ILIKE 'Basic Tee%'
-ON CONFLICT DO NOTHING;
+SELECT
+    'Online',
+    'EUR',
+    (SELECT customer_id FROM shared.customers WHERE nif = '987654321' LIMIT 1), -- Maria Ferreira
+    now() - interval '1 hour',
+    'SALE-2026-002',
+    'COMPLETED',
+    (SELECT store_id FROM hq.store WHERE code = 'ST-001' LIMIT 1),
+    5.00,
+    50.00,
+    36.58,
+    8.42;
 
 INSERT INTO retail.inventory (store_id, product_id, qty_on_hand, safety_stock)
 SELECT s.store_id, p.product_id, 100, 10

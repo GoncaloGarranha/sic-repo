@@ -20,7 +20,6 @@ import org.springframework.http.MediaType;
 import java.math.BigDecimal;
 import java.util.*;
 
-import static java.lang.Thread.sleep;
 
 @Service
 public class OrderService {
@@ -37,8 +36,11 @@ public class OrderService {
     @Value("${services.stock.url}")
     private String stockServiceUrl;
 
-    @Value("${services.stock.inventory-path}")
-    private String stockInventoryPath;
+    @Value("${services.stock.inventory-store-product-path}")
+    private String stockInventoryStoreProductPath;
+
+    @Value("${services.stock.inventory-decrease-path}")
+    private String stockInventoryDecreasePath;
 
     // Payment Service Configuration
     @Value("${services.payment.url}")
@@ -83,28 +85,45 @@ public class OrderService {
         try {
             saga = nextState(saga, State.START);
 
-            HttpStatus stockStatus = reserveStock(order, saga);
-            if (!stockStatus.is2xxSuccessful()) {
+            // Step 1: Check stock availability (READ-ONLY, no decrement)
+            HttpStatus stockCheckStatus = checkStockAvailability(order, saga);
+            if (!stockCheckStatus.is2xxSuccessful()) {
+                __logger.warn("[Saga {}] Stock not available for order", saga.getId());
                 saga = nextState(saga, State.ERROR);
                 return State.ERROR;
             }
             saga = nextState(saga, State.RESERVE_STOCK);
+            __logger.info("[Saga {}] Stock confirmed available", saga.getId());
 
+            // Step 2: Process payment
             HttpStatus payStatus = pay(order, transactionId, saga);
             if (!payStatus.is2xxSuccessful()) {
-                releaseStock(order, saga);
-                saga = nextState(saga, State.RELEASE_STOCK);
+                __logger.warn("[Saga {}] Payment failed, no stock was reserved", saga.getId());
                 saga = nextState(saga, State.ERROR);
                 return State.ERROR;
             }
             saga = nextState(saga, State.PAYMENT);
+            __logger.info("[Saga {}] Payment successful", saga.getId());
+
+            // Step 3: Commit stock (DECREMENT after successful payment)
+            HttpStatus commitStatus = commitStock(order, saga);
+            if (!commitStatus.is2xxSuccessful()) {
+                __logger.error("[Saga {}] Stock commit failed after payment! Initiating refund", saga.getId());
+                // Payment succeeded but stock commit failed - MUST refund
+                refund(order, transactionId, saga);
+                saga = nextState(saga, State.REFUND);
+                saga = nextState(saga, State.ERROR);
+                return State.ERROR;
+            }
+            saga = nextState(saga, State.RELEASE_STOCK);
+            __logger.info("[Saga {}] Stock committed (decremented) successfully", saga.getId());
 
             saga = nextState(saga, State.COMPLETE);
-            __logger.info("Saga completed successfully!");
+            __logger.info("[Saga {}] SAGA completed successfully!", saga.getId());
             return State.COMPLETE;
 
         } catch (Exception e) {
-            __logger.error("Unexpected error in saga: {}", e.getMessage());
+            __logger.error("[Saga {}] Unexpected error in saga: {}", saga.getId(), e.getMessage());
             compensate(order, saga, transactionId);
             return State.ERROR;
         }
@@ -140,19 +159,24 @@ public class OrderService {
     @Transactional
     public void compensate(OrderMessage order, SagaLog saga, String tid) {
         __logger.warn("[Saga {}] Compensating saga for order", saga.getId());
-        saga = compensatePayment(order, saga, tid);
-        saga = compensateStock(order, saga);
+
+        // Check current state to determine what needs compensation
+        int currentState = saga.getState();
+
+        // If payment was successful (state >= PAYMENT), we need to refund
+        if (currentState >= State.PAYMENT.getValue()) {
+            __logger.info("[Saga {}] Payment was made, issuing refund", saga.getId());
+            refund(order, tid, saga);
+            saga = nextState(saga, State.REFUND);
+        } else {
+            __logger.info("[Saga {}] Payment was not made, no refund needed", saga.getId());
+        }
+
+        // Note: No stock operations needed because:
+        // - If payment failed, stock was never decremented
+        // - If payment succeeded but stock commit failed, we refund (above)
+
         saga = nextState(saga, State.ERROR);
-    }
-
-    private SagaLog compensatePayment(OrderMessage order, SagaLog saga, String tid) {
-        refund(order, tid, saga);
-        return nextState(saga, State.REFUND);
-    }
-
-    private SagaLog compensateStock(OrderMessage order, SagaLog saga) {
-        releaseStock(order, saga);
-        return nextState(saga, State.RELEASE_STOCK);
     }
 
     private HttpStatus postJson(String url, Object body) {
@@ -170,62 +194,82 @@ public class OrderService {
         }
     }
 
-    public HttpStatus reserveStock(OrderMessage order, SagaLog saga) {
-        String url = stockServiceUrl + stockInventoryPath;
-        List<Map<String,Object>> stockMovements = new ArrayList<>();
-        for(ItemList item : order.getItemLists()) {
-            stockMovements.add(mapOf(
-                    "sku", item.getSku(),
-                    "storeCode", "ST-001",
-                    "quantity", -item.getQuantity() // negative = reserve
-            ));
+    private HttpStatus getJson(String url) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("x-API-Key", apiKey);
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<String> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, String.class);
+            __logger.debug("GET {} returned: {}", url, response.getStatusCode());
+            return response.getStatusCode();
+        } catch (Exception e) {
+            __logger.error("Error calling GET {}: {}", url, e.getMessage());
+            return HttpStatus.INTERNAL_SERVER_ERROR;
         }
-        __logger.info("[Saga {}] Reserving stock for {} items at {}", saga.getId(), stockMovements.size(), url);
-        return postJson(url, stockMovements);
     }
 
-    public HttpStatus reserveStockInStore(OrderMessage order, String storeCode, SagaLog saga) {
-        String url = stockServiceUrl + stockInventoryPath;
-        List<Map<String,Object>> stockMovements = new ArrayList<>();
-        for(ItemList item : order.getItemLists()) {
-            stockMovements.add(mapOf(
-                    "sku", item.getSku(),
+    /**
+     * Check stock availability without modifying inventory
+     * Uses GET endpoint to query stock levels in the online store (S000)
+     */
+    public HttpStatus checkStockAvailability(OrderMessage order, SagaLog saga) {
+        String storeCode = "S000"; // Online store ID
+        __logger.info("[Saga {}] Checking stock availability for {} items in store {}",
+                saga.getId(), order.getItemLists().size(), storeCode);
+
+        // Check availability for each item in the online store using SKU
+        for (ItemList item : order.getItemLists()) {
+            String url = stockServiceUrl + stockInventoryStoreProductPath
+                    .replace("{storeCode}", storeCode)
+                    .replace("{sku}", item.getSku());
+            __logger.info("[Saga {}] Checking stock for SKU: {} in store {} at {}",
+                    saga.getId(), item.getSku(), storeCode, url);
+
+            HttpStatus status = getJson(url);
+            if (!status.is2xxSuccessful()) {
+                __logger.warn("[Saga {}] Stock check failed for SKU: {} in store {}",
+                        saga.getId(), item.getSku(), storeCode);
+                return status;
+            }
+        }
+
+        __logger.info("[Saga {}] All items have sufficient stock in store {}", saga.getId(), storeCode);
+        return HttpStatus.OK;
+    }
+
+    /**
+     * Commit stock after successful payment - DECREMENTS inventory
+     * Uses POST /inventory/decrease endpoint for online store (S000)
+     */
+    public HttpStatus commitStock(OrderMessage order, SagaLog saga) {
+        String storeCode = "S000"; // Online store ID
+        String url = stockServiceUrl + stockInventoryDecreasePath;
+        __logger.info("[Saga {}] Committing (decrementing) stock for {} items in store {} at {}",
+                saga.getId(), order.getItemLists().size(), storeCode, url);
+
+        // Decrease stock for each item in the online store
+        for (ItemList item : order.getItemLists()) {
+            Map<String, Object> decreaseRequest = mapOf(
                     "storeCode", storeCode,
-                    "quantity", -item.getQuantity() // negative = reserve
-            ));
-        }
-        __logger.info("[Saga {}] Reserving stock for {} items in store {} at {}",
-                saga.getId(), stockMovements.size(), storeCode, url);
-        return postJson(url, stockMovements);
-    }
-
-    public HttpStatus releaseStock(OrderMessage order, SagaLog saga) {
-        String url = stockServiceUrl + stockInventoryPath;
-        List<Map<String,Object>> stockMovements = new ArrayList<>();
-        for(ItemList item : order.getItemLists()) {
-            stockMovements.add(mapOf(
                     "sku", item.getSku(),
-                    "storeCode", "ST-001",
-                    "quantity", item.getQuantity() // positive = release
-            ));
-        }
-        __logger.info("[Saga {}] Releasing stock for {} items at {}", saga.getId(), stockMovements.size(), url);
-        return postJson(url, stockMovements);
-    }
+                    "quantity", item.getQuantity()  // positive number = amount to decrease
+            );
 
-    public HttpStatus releaseStockInStore(OrderMessage order, String storeCode, SagaLog saga) {
-        String url = stockServiceUrl + stockInventoryPath;
-        List<Map<String,Object>> stockMovements = new ArrayList<>();
-        for(ItemList item : order.getItemLists()) {
-            stockMovements.add(mapOf(
-                    "sku", item.getSku(),
-                    "storeCode", storeCode,
-                    "quantity", item.getQuantity() // positive = release
-            ));
+            __logger.info("[Saga {}] Decreasing stock: {} units of SKU: {} in store {}",
+                    saga.getId(), item.getQuantity(), item.getSku(), storeCode);
+
+            HttpStatus status = postJson(url, decreaseRequest);
+            if (!status.is2xxSuccessful()) {
+                __logger.error("[Saga {}] Failed to decrease stock for SKU: {} in store {}",
+                        saga.getId(), item.getSku(), storeCode);
+                return status;
+            }
         }
-        __logger.info("[Saga {}] Releasing stock for {} items in store {} at {}",
-                saga.getId(), stockMovements.size(), storeCode, url);
-        return postJson(url, stockMovements);
+
+        __logger.info("[Saga {}] All stock successfully committed (decremented) in store {}",
+                saga.getId(), storeCode);
+        return HttpStatus.OK;
     }
 
     private BigDecimal getTotal(OrderMessage order) {
@@ -236,25 +280,27 @@ public class OrderService {
 
     public HttpStatus pay(OrderMessage order, String tid, SagaLog saga) {
         String url = paymentServiceUrl + paymentPayPath;
-        Map<String,Object> payment = mapOf(
-                "cardid", order.getCardid(),
-                "amount", getTotal(order),
-                "issuer", order.getIssuer(),
-                "transaction", tid
-        );
+        Map<String, Object> payment = buildPaymentRequest(order, tid);
         __logger.info("[Saga {}] Processing payment of {} at {}", saga.getId(), getTotal(order), url);
         return postJson(url, payment);
     }
 
     public HttpStatus refund(OrderMessage order, String tid, SagaLog saga) {
         String url = paymentServiceUrl + paymentRefundPath;
-        Map<String,Object> refund = mapOf(
-                "cardid", order.getCardid(),
-                "amount", getTotal(order),
-                "issuer", order.getIssuer(),
-                "transaction", tid
-        );
+        Map<String, Object> refund = buildPaymentRequest(order, tid);
         __logger.info("[Saga {}] Refunding payment of {} at {}", saga.getId(), getTotal(order), url);
         return postJson(url, refund);
+    }
+
+    /**
+     * Build payment request body (used for both pay and refund)
+     */
+    private Map<String, Object> buildPaymentRequest(OrderMessage order, String transactionId) {
+        return mapOf(
+                "cardNumber", order.getCardid(),
+                "amount", getTotal(order),
+                "issuer", order.getIssuer(),
+                "transaction", transactionId
+        );
     }
 }

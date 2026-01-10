@@ -37,6 +37,6 @@ VALUES
 -- Example: A completed SAGA
 INSERT INTO public.sagalog (id, state, orderinfo, created_at)
 VALUES
-    ('11111111-1111-1111-1111-111111111111', 4, '{"customer":"Maria Silva","total":150.00,"items":[{"sku":"SKU-001","qty":2}]}', now() - interval '1 day'),
-    ('22222222-2222-2222-2222-222222222222', 4, '{"customer":"João Santos","total":299.99,"items":[{"sku":"SKU-002","qty":1}]}', now() - interval '2 hours'),
-    ('33333333-3333-3333-3333-333333333333', 0, '{"customer":"Ana Costa","total":75.50,"items":[{"sku":"SKU-003","qty":3}]}', now() - interval '30 minutes'); -- ERROR state
+    ('11111111-1111-1111-1111-111111111111', 4, '{"customer":"Maria Silva","total":150.00,"items":[{"sku":"P0001","qty":2}]}', now() - interval '1 day'),
+    ('22222222-2222-2222-2222-222222222222', 4, '{"customer":"João Santos","total":299.99,"items":[{"sku":"P0002","qty":1}]}', now() - interval '2 hours'),
+    ('33333333-3333-3333-3333-333333333333', 0, '{"customer":"Ana Costa","total":75.50,"items":[{"sku":"P0003","qty":3}]}', now() - interval '30 minutes'); -- ERROR state

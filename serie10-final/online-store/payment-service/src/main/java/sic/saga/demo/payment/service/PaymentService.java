@@ -50,64 +50,98 @@ public class PaymentService {
     private CreditCardRepository creditCardRepository;
 
     /**
-     Helper methods
-     * */
+     * Helper methods
+     */
     private BigDecimal sumAmount(List<Payment> payments) {
-        BigDecimal ret = new BigDecimal(0);
-        Month curMonth =  ZonedDateTime.now().getMonth();
-        for (Payment p : payments)
-        {
-            __logger.debug("Payment: {}",p);
-            if(p.getCreatedAt().getDayOfMonth()==curMonth.getValue())
-                ret.add(p.getAmount());
-        }
-        __logger.debug("Ammount: {}",ret);
-        return ret;
+        Month currentMonth = ZonedDateTime.now().getMonth();
+
+        BigDecimal total = payments.stream()
+                .filter(payment -> isFromCurrentMonth(payment, currentMonth))
+                .map(Payment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        __logger.debug("Total amount for current month: {}", total);
+        return total;
     }
 
-    /*
-    * Issue a payment
-    * This intends to represent an external payment service
-    * Requirements:
-    *   - The card plafond is equal or higher for current month expenses
-    * */
-    public Payment createPayment(String cardNumber, BigDecimal amount, String issuer,String transaction ) {
+    /**
+     * Check if payment is from the current month
+     */
+    private boolean isFromCurrentMonth(Payment payment, Month currentMonth) {
+        boolean isCurrentMonth = payment.getCreatedAt().getMonth() == currentMonth;
+        __logger.debug("Payment: {}, isCurrentMonth: {}", payment, isCurrentMonth);
+        return isCurrentMonth;
+    }
 
+    /**
+     * Issue a payment
+     * This intends to represent an external payment service
+     * Requirements:
+     *   - The card plafond is equal or higher for current month expenses
+     */
+    public Payment createPayment(String cardNumber, BigDecimal amount, String issuer, String transaction) {
+        CreditCard creditCard = findCreditCard(cardNumber);
+        validatePlafond(creditCard, amount);
+        return processPayment(creditCard, amount, issuer, transaction);
+    }
+
+    /**
+     * Find credit card by number
+     */
+    private CreditCard findCreditCard(String cardNumber) {
         CreditCard creditCard = creditCardRepository.findByCardNumber(cardNumber);
         if (creditCard == null) {
             throw new PaymentException("Credit card not found: " + cardNumber);
         }
+        return creditCard;
+    }
 
+    /**
+     * Validate that credit card plafond is sufficient for the payment
+     */
+    private void validatePlafond(CreditCard creditCard, BigDecimal amount) {
         List<Payment> payments = paymentRepository.findByCreditCard(creditCard);
-
         BigDecimal totalThisMonth = sumAmount(payments);
 
-        if(creditCard.getPlafond().compareTo(totalThisMonth.add(amount)) < 0) {
+        if (creditCard.getPlafond().compareTo(totalThisMonth.add(amount)) < 0) {
             throw new PaymentException("Credit card plafond exceeded for the current month");
         }
+    }
 
-        Payment payment = new Payment(creditCard, amount, issuer, transaction);
-
-        payment.setCreatedAt(ZonedDateTime.now());
-        payment.setUpdatedAt(ZonedDateTime.now());
-
+    /**
+     * Process and save the payment
+     */
+    private Payment processPayment(CreditCard creditCard, BigDecimal amount, String issuer, String transaction) {
+        Payment payment = createPaymentEntity(creditCard, amount, issuer, transaction);
         payment = paymentRepository.save(payment);
-
         __logger.info("Payment created: {}", payment);
-
         return payment;
     }
 
+    /**
+     * Create payment entity with timestamps
+     */
+    private Payment createPaymentEntity(CreditCard creditCard, BigDecimal amount, String issuer, String transaction) {
+        Payment payment = new Payment(creditCard, amount, issuer, transaction);
+        ZonedDateTime now = ZonedDateTime.now();
+        payment.setCreatedAt(now);
+        payment.setUpdatedAt(now);
+        return payment;
+    }
+
+    /**
+     * Issue a refund
+     */
     public Payment refundPayment(String cardNumber, BigDecimal amount, String issuer, String transaction) {
-        CreditCard creditCard = creditCardRepository.findByCardNumber(cardNumber);
-        if (creditCard == null) {
-            throw new PaymentException("Credit card not found: " + cardNumber);
-        }
+        CreditCard creditCard = findCreditCard(cardNumber);
+        return processRefund(creditCard, amount, issuer, transaction);
+    }
 
-        Payment refund = new Payment(creditCard, amount.negate(), issuer, transaction);
-        refund.setCreatedAt(ZonedDateTime.now());
-        refund.setUpdatedAt(ZonedDateTime.now());
-
+    /**
+     * Process and save the refund
+     */
+    private Payment processRefund(CreditCard creditCard, BigDecimal amount, String issuer, String transaction) {
+        Payment refund = createPaymentEntity(creditCard, amount.negate(), issuer, transaction);
         refund = paymentRepository.save(refund);
         __logger.info("Refund created: {}", refund);
 

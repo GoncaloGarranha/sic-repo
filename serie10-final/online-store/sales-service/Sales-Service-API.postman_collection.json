@@ -104,7 +104,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"João Santos\",\n  \"customerEmail\": \"joao.santos@email.com\",\n  \"cardNumber\": \"5555555555554444\",\n  \"issuer\": \"MASTERCARD\",\n  \"items\": [\n    {\n      \"sku\": \"PHONE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 799.99\n    },\n    {\n      \"sku\": \"CASE-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 19.99\n    },\n    {\n      \"sku\": \"CHARGER-001\",\n      \"quantity\": 2,\n      \"unitPrice\": 24.99\n    },\n    {\n      \"sku\": \"HEADPHONES-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"João Santos\",\n  \"customerEmail\": \"joao.santos@email.com\",\n  \"cardNumber\": \"5555555555554444\",\n  \"issuer\": \"MASTERCARD\",\n  \"storeId\": \"S000\",\n  \"items\": [\n    {\n      \"sku\": \"P0003\",\n      \"quantity\": 1,\n      \"unitPrice\": 799.99\n    },\n    {\n      \"sku\": \"P0004\",\n      \"quantity\": 1,\n      \"unitPrice\": 19.99\n    },\n    {\n      \"sku\": \"P0005\",\n      \"quantity\": 2,\n      \"unitPrice\": 24.99\n    },\n    {\n      \"sku\": \"P0006\",\n      \"quantity\": 1,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",
@@ -200,7 +200,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"customerName\": \"Pedro Alves\",\n  \"customerEmail\": \"pedro.alves@email.com\",\n  \"cardNumber\": \"4000000000000002\",\n  \"issuer\": \"VISA\",\n  \"items\": [\n    {\n      \"sku\": \"P0007\",\n      \"quantity\": 1,\n      \"unitPrice\": 599.99\n    }\n  ]\n}"
+							"raw": "{\n  \"customerName\": \"Pedro Alves\",\n  \"customerEmail\": \"pedro.alves@email.com\",\n  \"cardNumber\": \"4000000000000002\",\n  \"issuer\": \"VISA\",\n  \"storeId\": \"S000\",\n  \"items\": [\n    {\n      \"sku\": \"P0007\",\n      \"quantity\": 1,\n      \"unitPrice\": 599.99\n    }\n  ]\n}"
 						},
 						"url": {
 							"raw": "http://localhost:8082/sales-service/sales",
@@ -299,6 +299,62 @@
 				}
 			],
 			"description": "Sales management endpoints"
+		},
+		{
+			"name": "Inventory",
+			"item": [
+				{
+					"name": "Get Product Stock - All Stores",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200 OK\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response is an array\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.be.an('array');",
+									"});",
+									"",
+									"pm.test(\"Each inventory has required fields\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.length > 0) {",
+									"        pm.expect(jsonData[0]).to.have.property('storeCode');",
+									"        pm.expect(jsonData[0]).to.have.property('productSku');",
+									"        pm.expect(jsonData[0]).to.have.property('qtyOnHand');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8082/sales-service/inventory/product/P0001",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"sales-service",
+								"inventory",
+								"product",
+								"P0001"
+							]
+						},
+						"description": "Get inventory information for a product across all stores with global price.\n\nThis endpoint:\n- Fetches global_price from local hq.product table\n- Proxies inventory data from stock-service\n\nReturns:\n- Product SKU\n- Product name\n- Global price\n- List of inventory records per store:\n  - Store code\n  - Store address\n  - Quantity on hand\n  - Safety stock level"
+					},
+					"response": []
+				}
+			],
+			"description": "Inventory query endpoints"
 		},
 		{
 			"name": "SAGA Orchestration",

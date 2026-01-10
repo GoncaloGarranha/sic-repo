@@ -34,6 +34,7 @@ services:
   stock:
     url: ${STOCK_SERVICE_URL:http://localhost:8083}
     # Stock service endpoints (using SKU)
+    inventory-product-path: /stock-service/inventory/product/{sku}
     inventory-store-product-path: /stock-service/inventory/store/{storeCode}/product/{sku}
     inventory-decrease-path: /stock-service/inventory/decrease
   payment:

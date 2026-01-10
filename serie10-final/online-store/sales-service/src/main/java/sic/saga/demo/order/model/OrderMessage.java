@@ -32,6 +32,7 @@ import java.util.List;
 public class OrderMessage {
      private String cardid;
      private String issuer;
+     private String storeId;
 
      @JsonProperty("itemList")
      private List<ItemList> itemList;
@@ -41,6 +42,7 @@ public class OrderMessage {
           return "{" +
                   "cardid='" + cardid + '\'' +
                   ", issuer='" + issuer + '\'' +
+                  ", storeId='" + storeId + '\'' +
                   ", itemList =" + itemList +
                   '}';
      }
@@ -59,6 +61,14 @@ public class OrderMessage {
 
      public void setIssuer(String issuer) {
           this.issuer = issuer;
+     }
+
+     public String getStoreId() {
+          return storeId;
+     }
+
+     public void setStoreId(String storeId) {
+          this.storeId = storeId;
      }
 
      public OrderMessage() {

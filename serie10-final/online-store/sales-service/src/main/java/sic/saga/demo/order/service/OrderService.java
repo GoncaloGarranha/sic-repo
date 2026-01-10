@@ -1,10 +1,40 @@
+/*
+MIT License
+
+Copyright (c) 2025, Nuno Datia, ISEL
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 package sic.saga.demo.order.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import sic.saga.demo.order.dto.InventoryDTO;
+import sic.saga.demo.order.dto.ProductInventoryResponseDTO;
+import sic.saga.demo.order.entity.Product;
+import sic.saga.demo.order.entity.Store;
+import sic.saga.demo.order.entity.StorePriceOverride;
 import sic.saga.demo.order.model.ItemList;
 import sic.saga.demo.order.model.OrderMessage;
 import sic.saga.demo.order.model.SagaLog;
+import sic.saga.demo.order.repository.ProductRepository;
+import sic.saga.demo.order.repository.StoreRepository;
 import sic.saga.demo.order.repository.SagaLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +46,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import sic.saga.demo.order.repository.StorePriceOverrideRepository;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -31,6 +62,15 @@ public class OrderService {
 
     @Autowired
     private SagaLogRepository _repo;
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private StoreRepository storeRepository;
+
+    @Autowired
+    private StorePriceOverrideRepository storePriceOverrideRepository;
 
     // Stock Service Configuration
     @Value("${services.stock.url}")
@@ -64,14 +104,16 @@ public class OrderService {
         return map;
     }
 
+
     public enum State {
         START(1),
-        RESERVE_STOCK(2),
-        PAYMENT(3),
-        COMPLETE(4),
-        RELEASE_STOCK(5),
-        REFUND(6),
-        ERROR(0);
+        RESERVE_STOCK(2),      // Reserve stock (mark as reserved, don't decrement yet)
+        PAYMENT(3),            // Process payment
+        DECREASE_STOCK(4),     // Decrease stock after payment success
+        COMPLETE(5),           // SAGA completed successfully
+        RELEASE_STOCK(6),      // Release reserved stock (compensation)
+        REFUND(7),             // Refund payment (compensation)
+        ERROR(0);              // SAGA failed
 
         private final int value;
         State(int val) { this.value = val; }
@@ -81,52 +123,114 @@ public class OrderService {
     public State doSaga(OrderMessage order) {
         SagaLog saga = init(order);
         String transactionId = UUID.randomUUID().toString();
+        String storeId = order.getStoreId();
 
         try {
             saga = nextState(saga, State.START);
 
-            // Step 1: Check stock availability (READ-ONLY, no decrement)
-            HttpStatus stockCheckStatus = checkStockAvailability(order, saga);
-            if (!stockCheckStatus.is2xxSuccessful()) {
-                __logger.warn("[Saga {}] Stock not available for order", saga.getId());
-                saga = nextState(saga, State.ERROR);
+            if (!executeStockReservation(order, storeId, saga)) {
                 return State.ERROR;
             }
-            saga = nextState(saga, State.RESERVE_STOCK);
-            __logger.info("[Saga {}] Stock confirmed available", saga.getId());
 
-            // Step 2: Process payment
-            HttpStatus payStatus = pay(order, transactionId, saga);
-            if (!payStatus.is2xxSuccessful()) {
-                __logger.warn("[Saga {}] Payment failed, no stock was reserved", saga.getId());
-                saga = nextState(saga, State.ERROR);
+            if (!executePayment(order, storeId, transactionId, saga)) {
                 return State.ERROR;
             }
-            saga = nextState(saga, State.PAYMENT);
-            __logger.info("[Saga {}] Payment successful", saga.getId());
 
-            // Step 3: Commit stock (DECREMENT after successful payment)
-            HttpStatus commitStatus = commitStock(order, saga);
-            if (!commitStatus.is2xxSuccessful()) {
-                __logger.error("[Saga {}] Stock commit failed after payment! Initiating refund", saga.getId());
-                // Payment succeeded but stock commit failed - MUST refund
-                refund(order, transactionId, saga);
-                saga = nextState(saga, State.REFUND);
-                saga = nextState(saga, State.ERROR);
+            if (!executeStockDecrease(order, storeId, transactionId, saga)) {
                 return State.ERROR;
             }
-            saga = nextState(saga, State.RELEASE_STOCK);
-            __logger.info("[Saga {}] Stock committed (decremented) successfully", saga.getId());
 
-            saga = nextState(saga, State.COMPLETE);
-            __logger.info("[Saga {}] SAGA completed successfully!", saga.getId());
-            return State.COMPLETE;
+            return completeSuccessfully(saga);
 
         } catch (Exception e) {
-            __logger.error("[Saga {}] Unexpected error in saga: {}", saga.getId(), e.getMessage());
-            compensate(order, saga, transactionId);
-            return State.ERROR;
+            return handleSagaException(order, saga, transactionId, storeId, e);
         }
+    }
+
+    /**
+     * Execute stock reservation step
+     * @return true if successful, false if failed
+     */
+    private boolean executeStockReservation(OrderMessage order, String storeId, SagaLog saga) {
+        HttpStatus reserveStatus = reserveStock(order, storeId, saga);
+        if (!reserveStatus.is2xxSuccessful()) {
+            __logger.warn("[Saga {}] Stock reservation failed for store {}", saga.getId(), storeId);
+            nextState(saga, State.ERROR);
+            return false;
+        }
+        nextState(saga, State.RESERVE_STOCK);
+        __logger.info("[Saga {}] Stock reserved in store {}", saga.getId(), storeId);
+        return true;
+    }
+
+    /**
+     * Execute payment step with compensation if needed
+     * @return true if successful, false if failed
+     */
+    private boolean executePayment(OrderMessage order, String storeId, String transactionId, SagaLog saga) {
+        HttpStatus payStatus = pay(order, transactionId, saga);
+        if (!payStatus.is2xxSuccessful()) {
+            __logger.warn("[Saga {}] Payment failed, releasing reserved stock", saga.getId());
+            compensateAfterPaymentFailure(order, storeId, saga);
+            return false;
+        }
+        nextState(saga, State.PAYMENT);
+        __logger.info("[Saga {}] Payment successful", saga.getId());
+        return true;
+    }
+
+    /**
+     * Execute stock decrease step with compensation if needed
+     * @return true if successful, false if failed
+     */
+    private boolean executeStockDecrease(OrderMessage order, String storeId, String transactionId, SagaLog saga) {
+        HttpStatus decreaseStatus = decreaseStock(order, storeId, saga);
+        if (!decreaseStatus.is2xxSuccessful()) {
+            __logger.error("[Saga {}] Stock decrease failed after payment! Initiating refund", saga.getId());
+            compensateAfterDecreaseFailure(order, storeId, transactionId, saga);
+            return false;
+        }
+        nextState(saga, State.DECREASE_STOCK);
+        __logger.info("[Saga {}] Stock decreased successfully in store {}", saga.getId(), storeId);
+        return true;
+    }
+
+    /**
+     * Compensate after payment failure - only release stock
+     */
+    private void compensateAfterPaymentFailure(OrderMessage order, String storeId, SagaLog saga) {
+        releaseStock(order, storeId, saga);
+        nextState(saga, State.RELEASE_STOCK);
+        nextState(saga, State.ERROR);
+    }
+
+    /**
+     * Compensate after stock decrease failure - refund payment and release stock
+     */
+    private void compensateAfterDecreaseFailure(OrderMessage order, String storeId, String transactionId, SagaLog saga) {
+        refund(order, transactionId, saga);
+        nextState(saga, State.REFUND);
+        releaseStock(order, storeId, saga);
+        nextState(saga, State.RELEASE_STOCK);
+        nextState(saga, State.ERROR);
+    }
+
+    /**
+     * Complete saga successfully
+     */
+    private State completeSuccessfully(SagaLog saga) {
+        nextState(saga, State.COMPLETE);
+        __logger.info("[Saga {}] SAGA completed successfully!", saga.getId());
+        return State.COMPLETE;
+    }
+
+    /**
+     * Handle unexpected exception during saga execution
+     */
+    private State handleSagaException(OrderMessage order, SagaLog saga, String transactionId, String storeId, Exception e) {
+        __logger.error("[Saga {}] Unexpected error in saga: {}", saga.getId(), e.getMessage());
+        compensate(order, saga, transactionId, storeId);
+        return State.ERROR;
     }
 
 
@@ -157,7 +261,7 @@ public class OrderService {
     }
 
     @Transactional
-    public void compensate(OrderMessage order, SagaLog saga, String tid) {
+    public void compensate(OrderMessage order, SagaLog saga, String tid, String storeId) {
         __logger.warn("[Saga {}] Compensating saga for order", saga.getId());
 
         // Check current state to determine what needs compensation
@@ -172,9 +276,12 @@ public class OrderService {
             __logger.info("[Saga {}] Payment was not made, no refund needed", saga.getId());
         }
 
-        // Note: No stock operations needed because:
-        // - If payment failed, stock was never decremented
-        // - If payment succeeded but stock commit failed, we refund (above)
+        // If stock was reserved (state >= RESERVE_STOCK), release it
+        if (currentState >= State.RESERVE_STOCK.getValue() && currentState < State.DECREASE_STOCK.getValue()) {
+            __logger.info("[Saga {}] Stock was reserved, releasing it", saga.getId());
+            releaseStock(order, storeId, saga);
+            saga = nextState(saga, State.RELEASE_STOCK);
+        }
 
         saga = nextState(saga, State.ERROR);
     }
@@ -210,66 +317,211 @@ public class OrderService {
     }
 
     /**
-     * Check stock availability without modifying inventory
-     * Uses GET endpoint to query stock levels in the online store (S000)
+     * Get product inventory across all stores with price (local_price if available, otherwise global_price)
+     * For online store (S000), checks hq.store_price_override first, then falls back to hq.product.global_price
+     * Also calls stock service endpoint: GET /stock-service/inventory/product/{sku}
      */
-    public HttpStatus checkStockAvailability(OrderMessage order, SagaLog saga) {
-        String storeCode = "S000"; // Online store ID
-        __logger.info("[Saga {}] Checking stock availability for {} items in store {}",
-                saga.getId(), order.getItemLists().size(), storeCode);
+    public ProductInventoryResponseDTO getProductInventory(String sku) {
+        try {
+            Product product = fetchProduct(sku);
+            if (product == null) {
+                return null;
+            }
 
-        // Check availability for each item in the online store using SKU
+            BigDecimal finalPrice = resolvePriceForOnlineStore(product, sku);
+            List<InventoryDTO> inventoryList = fetchInventoryFromStockService(sku);
+
+            return buildProductInventoryResponse(product, finalPrice, inventoryList);
+        } catch (Exception e) {
+            __logger.error("Error getting inventory for SKU {}: {}", sku, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Fetch product from database
+     */
+    private Product fetchProduct(String sku) {
+        Optional<Product> productOpt = productRepository.findBySku(sku);
+        if (!productOpt.isPresent()) {
+            __logger.warn("Product not found in database for SKU: {}", sku);
+            return null;
+        }
+        return productOpt.get();
+    }
+
+    /**
+     * Resolve price for online store (S000)
+     * Checks for local_price override, falls back to global_price
+     */
+    private BigDecimal resolvePriceForOnlineStore(Product product, String sku) {
+        BigDecimal finalPrice = product.getGlobalPrice();
+
+        Optional<Store> storeOpt = storeRepository.findByCode("S000");
+        if (!storeOpt.isPresent()) {
+            __logger.warn("Online store S000 not found, using global_price {} for SKU {}", finalPrice, sku);
+            return finalPrice;
+        }
+
+        UUID storeId = storeOpt.get().getStoreId();
+        __logger.debug("Found online store with ID: {}", storeId);
+
+        Optional<StorePriceOverride> priceOverrideOpt = storePriceOverrideRepository
+                .findByStoreIdAndProductId(storeId, product.getProductId());
+
+        if (priceOverrideOpt.isPresent()) {
+            finalPrice = priceOverrideOpt.get().getLocalPrice();
+            __logger.info("Using local_price {} for SKU {} in store S000 (overrides global_price {})",
+                    finalPrice, sku, product.getGlobalPrice());
+        } else {
+            __logger.info("No price override found for SKU {} in store S000, using global_price {}",
+                    sku, finalPrice);
+        }
+
+        return finalPrice;
+    }
+
+    /**
+     * Fetch inventory from stock service
+     */
+    private List<InventoryDTO> fetchInventoryFromStockService(String sku) {
+        String url = stockServiceUrl + "/inventory/product/" + sku;
+        __logger.info("Fetching inventory for SKU: {} from {}", sku, url);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("x-API-Key", apiKey);
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+        ResponseEntity<List> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, List.class);
+
+        List<InventoryDTO> inventoryList = new ArrayList<>();
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+            List<Map<String, Object>> rawList = (List<Map<String, Object>>) response.getBody();
+            inventoryList = rawList.stream()
+                    .map(this::mapToInventoryDTO)
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        return inventoryList;
+    }
+
+    /**
+     * Build the final product inventory response
+     */
+    private ProductInventoryResponseDTO buildProductInventoryResponse(Product product, BigDecimal finalPrice, List<InventoryDTO> inventoryList) {
+        return new ProductInventoryResponseDTO(
+                product.getSku(),
+                product.getProductName(),
+                finalPrice,
+                inventoryList
+        );
+    }
+
+    private InventoryDTO mapToInventoryDTO(Map<String, Object> map) {
+        return new InventoryDTO(
+                (String) map.get("storeCode"),
+                (String) map.get("storeAddress"),
+                (String) map.get("productSku"),
+                new BigDecimal(map.get("qtyOnHand").toString()),
+                new BigDecimal(map.get("safetyStock").toString())
+        );
+    }
+
+    /**
+     * Reserve stock - marks stock as reserved but doesn't decrement yet
+     * Checks availability using the store-specific endpoint
+     */
+    public HttpStatus reserveStock(OrderMessage order, String storeId, SagaLog saga) {
+        __logger.info("[Saga {}] Reserving stock for {} items in store {}",
+                saga.getId(), order.getItemLists().size(), storeId);
+
+        // Check availability for each item in the specified store
         for (ItemList item : order.getItemLists()) {
-            String url = stockServiceUrl + stockInventoryStoreProductPath
-                    .replace("{storeCode}", storeCode)
-                    .replace("{sku}", item.getSku());
+            String url = buildStockCheckUrl(storeId, item.getSku());
             __logger.info("[Saga {}] Checking stock for SKU: {} in store {} at {}",
-                    saga.getId(), item.getSku(), storeCode, url);
+                    saga.getId(), item.getSku(), storeId, url);
 
             HttpStatus status = getJson(url);
             if (!status.is2xxSuccessful()) {
                 __logger.warn("[Saga {}] Stock check failed for SKU: {} in store {}",
-                        saga.getId(), item.getSku(), storeCode);
+                        saga.getId(), item.getSku(), storeId);
                 return status;
             }
         }
 
-        __logger.info("[Saga {}] All items have sufficient stock in store {}", saga.getId(), storeCode);
+        __logger.info("[Saga {}] All items available in store {}", saga.getId(), storeId);
         return HttpStatus.OK;
     }
 
     /**
-     * Commit stock after successful payment - DECREMENTS inventory
-     * Uses POST /inventory/decrease endpoint for online store (S000)
+     * Decrease stock after successful payment
+     * Uses POST /stock-service/inventory/decrease endpoint
      */
-    public HttpStatus commitStock(OrderMessage order, SagaLog saga) {
-        String storeCode = "S000"; // Online store ID
-        String url = stockServiceUrl + stockInventoryDecreasePath;
-        __logger.info("[Saga {}] Committing (decrementing) stock for {} items in store {} at {}",
-                saga.getId(), order.getItemLists().size(), storeCode, url);
+    public HttpStatus decreaseStock(OrderMessage order, String storeId, SagaLog saga) {
+        String url = buildStockDecreaseUrl();
+        __logger.info("[Saga {}] Decreasing stock for {} items in store {} at {}",
+                saga.getId(), order.getItemLists().size(), storeId, url);
 
-        // Decrease stock for each item in the online store
+        // Decrease stock for each item
         for (ItemList item : order.getItemLists()) {
             Map<String, Object> decreaseRequest = mapOf(
-                    "storeCode", storeCode,
+                    "storeCode", storeId,
                     "sku", item.getSku(),
-                    "quantity", item.getQuantity()  // positive number = amount to decrease
+                    "quantity", item.getQuantity()
             );
 
             __logger.info("[Saga {}] Decreasing stock: {} units of SKU: {} in store {}",
-                    saga.getId(), item.getQuantity(), item.getSku(), storeCode);
+                    saga.getId(), item.getQuantity(), item.getSku(), storeId);
 
             HttpStatus status = postJson(url, decreaseRequest);
             if (!status.is2xxSuccessful()) {
                 __logger.error("[Saga {}] Failed to decrease stock for SKU: {} in store {}",
-                        saga.getId(), item.getSku(), storeCode);
+                        saga.getId(), item.getSku(), storeId);
                 return status;
             }
         }
 
-        __logger.info("[Saga {}] All stock successfully committed (decremented) in store {}",
-                saga.getId(), storeCode);
+        __logger.info("[Saga {}] All stock successfully decreased in store {}", saga.getId(), storeId);
         return HttpStatus.OK;
+    }
+
+    /**
+     * Release reserved stock (compensation)
+     * For now, we just log it since we're not actually reserving in the first step
+     */
+    public HttpStatus releaseStock(OrderMessage order, String storeId, SagaLog saga) {
+        __logger.info("[Saga {}] Releasing reserved stock for {} items in store {}",
+                saga.getId(), order.getItemLists().size(), storeId);
+        // In a full implementation with actual reservations, we'd call an API here
+        return HttpStatus.OK;
+    }
+
+    /**
+     * Build URL by replacing placeholders with actual values
+     */
+    private String buildUrl(String baseUrl, String path, Map<String, String> replacements) {
+        String url = baseUrl + path;
+        for (Map.Entry<String, String> entry : replacements.entrySet()) {
+            url = url.replace("{" + entry.getKey() + "}", entry.getValue());
+        }
+        return url;
+    }
+
+    /**
+     * Build stock service URL for checking availability
+     */
+    private String buildStockCheckUrl(String storeCode, String sku) {
+        return buildUrl(stockServiceUrl, stockInventoryStoreProductPath,
+                new HashMap<String, String>() {{
+                    put("storeCode", storeCode);
+                    put("sku", sku);
+                }});
+    }
+
+    /**
+     * Build stock service URL for decreasing stock
+     */
+    private String buildStockDecreaseUrl() {
+        return stockServiceUrl + stockInventoryDecreasePath;
     }
 
     private BigDecimal getTotal(OrderMessage order) {

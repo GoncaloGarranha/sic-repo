@@ -23,9 +23,14 @@ SOFTWARE.
 */
 package sic.saga.demo.order.controller;
 
-import sic.saga.demo.order.dto.CreateSaleRequestDTO;
-import sic.saga.demo.order.dto.SaleResponseDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import org.springframework.web.bind.annotation.*;
+import sic.saga.demo.order.dto.*;
 import sic.saga.demo.order.entity.Sale;
+import sic.saga.demo.order.model.ItemList;
+import sic.saga.demo.order.model.OrderMessage;
 import sic.saga.demo.order.model.SagaLog;
 import sic.saga.demo.order.service.OrderService;
 import sic.saga.demo.order.service.SalesService;
@@ -37,10 +42,11 @@ import org.springframework.http.HttpHeaders;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 
@@ -63,20 +69,63 @@ public class OrderServiceController {
 
     @PostMapping("/sales-service/sales")
     public ResponseEntity<SaleResponseDTO> createSale(@RequestBody CreateSaleRequestDTO request) {
-        __logger.info("Creating sale for customer: {}", request.getCustomerName());
+        __logger.info("Creating sale for customer: {} in store: {}", request.getCustomerName(), request.getStoreId());
 
+        OrderMessage orderMsg = convertToOrderMessage(request);
         OrderService.State sagaResult = _service.doSaga(orderMsg);
 
         if (sagaResult == OrderService.State.COMPLETE) {
-            // Get the created sale from the last saga
-            Optional<Sale> saleOpt = salesService.getSalesByCustomer(request.getCustomerEmail())
-                    .stream()
-                    .findFirst();
+            return buildSuccessResponse(request.getCustomerEmail());
+        }
 
-            if (saleOpt.isPresent()) {
-                SaleResponseDTO response = salesService.toResponseDTO(saleOpt.get());
-                return ResponseEntity.status(HttpStatus.CREATED).body(response);
-            }
+        return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+
+    /**
+     * Convert CreateSaleRequestDTO to OrderMessage
+     */
+    private OrderMessage convertToOrderMessage(CreateSaleRequestDTO request) {
+        OrderMessage orderMsg = new OrderMessage();
+        orderMsg.setCardid(request.getCardNumber());
+        orderMsg.setIssuer(request.getIssuer());
+        orderMsg.setStoreId(request.getStoreId());
+        orderMsg.setItemLists(convertItems(request.getItems()));
+        return orderMsg;
+    }
+
+    /**
+     * Convert SaleItemRequestDTO list to ItemList
+     */
+    private List<ItemList> convertItems(List<SaleItemRequestDTO> items) {
+        List<ItemList> itemLists = new ArrayList<>();
+        for (SaleItemRequestDTO item : items) {
+            itemLists.add(convertItem(item));
+        }
+        return itemLists;
+    }
+
+    /**
+     * Convert single SaleItemRequestDTO to ItemList
+     */
+    private ItemList convertItem(SaleItemRequestDTO item) {
+        ItemList itemList = new ItemList();
+        itemList.setSku(item.getSku());
+        itemList.setQuantity(item.getQuantity());
+        itemList.setUnitPrice(item.getUnitPrice().floatValue());
+        return itemList;
+    }
+
+    /**
+     * Build success response with sale data
+     */
+    private ResponseEntity<SaleResponseDTO> buildSuccessResponse(String customerEmail) {
+        Optional<Sale> saleOpt = salesService.getSalesByCustomer(customerEmail)
+                .stream()
+                .findFirst();
+
+        if (saleOpt.isPresent()) {
+            SaleResponseDTO response = salesService.toResponseDTO(saleOpt.get());
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         }
 
         return ResponseEntity.status(HttpStatus.CONFLICT).build();
@@ -94,6 +143,22 @@ public class OrderServiceController {
         return ResponseEntity.notFound().build();
     }
 
+    @Operation(summary = "Get stock of a product across all stores with global price")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Stock and price retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Product not found")
+    })
+    @GetMapping("/sales-service/inventory/product/{sku}")
+    public ResponseEntity<ProductInventoryResponseDTO> getProductStock(@PathVariable String sku) {
+        __logger.info("Getting stock and price for product SKU: {}", sku);
+        ProductInventoryResponseDTO response = _service.getProductInventory(sku);
+
+        if (response == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(response);
+    }
 
 
     @GetMapping("/order-service/{sagaId}")
@@ -103,7 +168,6 @@ public class OrderServiceController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        //Result res = new Result("Success", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
         return new ResponseEntity<>(new ObjectMapper().writeValueAsString(s), headers, HttpStatus.OK);
     }
 

@@ -7,6 +7,7 @@ public class InventoryMapper {
     public static InventoryDTO toDTO(Inventory inventory) {
         return new InventoryDTO(
                 inventory.getStore().getCode(),
+                inventory.getStore().getAddress(),
                 inventory.getProduct().getSku(),
                 inventory.getQtyOnHand(),
                 inventory.getSafetyStock()

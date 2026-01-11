@@ -47,6 +47,9 @@ public class Product {
     @Generated(GenerationTime.ALWAYS)
     private Instant updatedAt;
 
+    @Column(name = "global_price", nullable = false)
+    private java.math.BigDecimal globalPrice;
+
     // ----------------- Constructors -----------------
 
     public Product() {
@@ -88,6 +91,14 @@ public class Product {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public java.math.BigDecimal getGlobalPrice() {
+        return globalPrice;
+    }
+
+    public void setGlobalPrice(java.math.BigDecimal globalPrice) {
+        this.globalPrice = globalPrice;
     }
 
     // ----------------- Setters -----------------

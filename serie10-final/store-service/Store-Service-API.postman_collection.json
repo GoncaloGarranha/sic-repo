@@ -166,7 +166,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "X-API-KEY",
+                "value": "{{apiKey}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/store-service/price?code=ST-001&sku=P0001",
               "host": ["{{baseUrl}}"],
@@ -318,6 +323,11 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9",
       "type": "string"
     },
     {

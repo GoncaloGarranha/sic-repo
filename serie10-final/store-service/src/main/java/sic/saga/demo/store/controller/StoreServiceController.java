@@ -26,7 +26,6 @@ package sic.saga.demo.store.controller;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import sic.saga.demo.store.entity.Inventory;
-import sic.saga.demo.store.entity.Price;
 import sic.saga.demo.store.entity.Store;
 import sic.saga.demo.store.entity.Product;
 import sic.saga.demo.store.model.Result;
@@ -70,7 +69,7 @@ public class StoreServiceController {
     /**
      * Helper methods
      */
-    private Price getPrice(String code, String sku) {
+    private Product getPrice(String code, String sku) {
         Store s = storeService.getStore(code);
         Product p = storeService.getProduct(sku);
         return storeService.getPrice(s, p);
@@ -133,7 +132,7 @@ public class StoreServiceController {
     @Operation(summary = "Get Price from a store.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successful payment operation",
-                    content = @Content(schema = @Schema(implementation = Price.class))),
+                    content = @Content(schema = @Schema(implementation = Product.class))),
             @ApiResponse(responseCode = "400", description = "Bad request"),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
@@ -146,7 +145,7 @@ public class StoreServiceController {
     @Operation(summary = "Get the prices for a set of products")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successful refund operation",
-                    content = @Content(schema = @Schema(implementation = Price.class))),
+                    content = @Content(schema = @Schema(implementation = Product.class))),
             @ApiResponse(responseCode = "400", description = "Bad request"),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
@@ -154,7 +153,7 @@ public class StoreServiceController {
     public ResponseEntity<String> priceListRequest(@RequestBody List<String> skus, @RequestParam String code) throws Exception {
         __logger.info("POST:products prices {}", skus);
 
-        List<Price> lp = new ArrayList<>(skus.size());
+        List<Product> lp = new ArrayList<>(skus.size());
         for (String p : skus) {
             lp.add(getPrice(code, p));
         }

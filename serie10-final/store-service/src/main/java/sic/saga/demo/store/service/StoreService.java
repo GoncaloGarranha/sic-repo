@@ -25,14 +25,11 @@ package sic.saga.demo.store.service;
 
 import org.springframework.transaction.annotation.Isolation;
 import sic.saga.demo.store.entity.Inventory;
-import sic.saga.demo.store.entity.Price;
 import sic.saga.demo.store.entity.Store;
 import sic.saga.demo.store.entity.Product;
-
 import sic.saga.demo.store.exception.StoreException;
 import sic.saga.demo.store.model.InventoryMovement;
 import sic.saga.demo.store.repository.InventoryRepository;
-import sic.saga.demo.store.repository.PriceRepository;
 import sic.saga.demo.store.repository.StoreRepository;
 import sic.saga.demo.store.repository.ProductRepository;
 
@@ -45,7 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.net.SocketException;
-import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -63,10 +59,6 @@ public class StoreService {
     @Autowired
     private InventoryRepository inventoryRepository;
 
-    @Autowired
-    private PriceRepository priceRepository;
-    //#endregion
-
 
     public Store getStore(String name) {
         return storeRepository.findByCode(name);
@@ -80,22 +72,12 @@ public class StoreService {
         return inventoryRepository.findByStore(s);
     }
 
-    public Price getPrice(Store s, Product p) {
-        Price pr = null;
-
-        List<Price> lp = priceRepository.findByProductIdAndStoreIsNullAndEffectiveContains(p.getId(), LocalDate.now());
-        if (lp.size() == 1) //Global price
-            pr = lp.get(0);
-        else {
-            lp = priceRepository.findByProductIdAndStoreIdAndEffectiveContains(p.getId(), s.getId(), LocalDate.now());
-            if (lp.size() == 0) {
-                __logger.error("No price available for store {} and product {}", s.getId(), p.getId());
-                throw new StoreException("No price available for that store and product");
-            } else pr = lp.get(0);
-
+    public Product getPrice(Store s, Product p) {
+        // Return the product with its global price
+        if (p.getGlobalPrice() == null) {
+            throw new StoreException("No price available for that store and product");
         }
-
-        return pr;
+        return p;
     }
 
     private void updateInventory(String sku, String code, BigDecimal quantity) {

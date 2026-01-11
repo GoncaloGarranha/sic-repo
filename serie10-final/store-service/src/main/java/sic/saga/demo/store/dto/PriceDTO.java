@@ -21,22 +21,42 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-package sic.saga.demo.store.repository;
+package sic.saga.demo.store.dto;
 
+import java.math.BigDecimal;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import sic.saga.demo.store.entity.Price;
+public class PriceDTO {
+    private String productSku;
+    private String storeCode;
+    private BigDecimal amount;
 
-import java.time.LocalDate;
-import java.util.List;
+    public PriceDTO(String productSku, String storeCode, BigDecimal amount) {
+        this.productSku = productSku;
+        this.storeCode = storeCode;
+        this.amount = amount;
+    }
 
-public interface PriceRepository extends JpaRepository<Price, Long> {
+    public String getProductSku() {
+        return productSku;
+    }
 
-    @Query(value = "SELECT price_id, product_id, store_id, price, effective FROM retail.prices p where p.product_id =:prid AND p.store_id= :sid AND p.effective @> daterange(:dt, null, '[]');", nativeQuery = true)
-    List<Price> findByProductIdAndStoreIdAndEffectiveContains(@Param("prid") Long productId, @Param("sid")  Long storeId, @Param("dt") LocalDate day);
+    public void setProductSku(String productSku) {
+        this.productSku = productSku;
+    }
 
-    @Query(value = "SELECT price_id, product_id, store_id, price, effective FROM retail.prices p where store_id is null AND p.product_id =:prid AND p.effective @> daterange(:dt, null, '[]');", nativeQuery = true)
-    List<Price> findByProductIdAndStoreIsNullAndEffectiveContains( @Param("prid") Long productId, @Param("dt") LocalDate day);
+    public String getStoreCode() {
+        return storeCode;
+    }
+
+    public void setStoreCode(String storeCode) {
+        this.storeCode = storeCode;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
 }

@@ -1,25 +1,19 @@
-Apontamento curto para o relatório
+Apontamentos para o relatório (Estudo e Justificação das decisões tomadas; Escritos à medida que se avançava na implementação)
 
 Na camada de entidades, o Stock Service foi simplificado para refletir apenas os conceitos necessários à gestão de stock por loja e por produto. Foram mantidas as entidades Inventory/InventoryId como núcleo do modelo e ajustados campos de auditoria (timestamps) para serem geridos pela base de dados, reduzindo complexidade e evitando responsabilidades que não pertencem ao serviço.
 
-O que ainda pode falhar face ao enunciado (ou ficar “frágil” se o prof for exigente)
+O que ainda pode falhar face ao enunciado (ou ficar "frágil" se o prof for exigente)
 
 Fronteira de responsabilidades entre Sales e Stock: é importante ficar explícito que:
 
-Stock é “fonte de verdade” do inventário (global por loja/produto).
+Stock é "fonte de verdade" do inventário (global por loja/produto).
 
 Sales não gere stock internamente; apenas consulta/reserva/abate via Stock.
-Se isto não ficar claro no relatório e nos endpoints, pode parecer “meio duplicado”.
+Se isto não ficar claro no relatório e nos endpoints, pode parecer "meio duplicado".
 
-Integração e contratos ainda não demonstrados: o enunciado normalmente quer ver que a arquitetura não é só “caixas”, mas que há interfaces e fluxos (mesmo que mínimos). Tu próprio já disseste que isso vem nas perguntas 3 e 4 — perfeito — mas convém garantir que na Pergunta 2 o Stock já tem endpoints que fazem sentido para as lojas e para o online.
-
-Containerização ainda incompleta (neste momento): tens estrutura e compose, mas ainda não está tudo “plug and play” com .env + serviços a subir de forma reproduzível. Isto é mais uma lacuna de implementação do que de arquitetura.
-
-Apontamento para o relatório
+Integração e contratos ainda não demonstrados: o enunciado normalmente quer ver que a arquitetura não é só "caixas", mas que há interfaces e fluxos (mesmo que mínimos). Tu próprio já disseste que isso vem nas perguntas 3 e 4 — perfeito — mas convém garantir que na Pergunta 2 o Stock já tem endpoints que fazem sentido para as lojas e para o online.
 
 O Stock Service é responsável por manter a visão global do inventário do sistema, organizada por loja e por produto. Este serviço atua como fonte de verdade do stock, recebendo atualizações das lojas físicas e disponibilizando informação de stock a outros serviços, nomeadamente para suportar vendas online, aceitando um modelo de consistência eventual.
-
-Apontamento curto para o relatório
 
 A camada de repositórios foi definida de forma minimalista, suportando apenas as operações de acesso a dados necessárias à gestão de stock por loja e por produto. Foram disponibilizados métodos explícitos de consulta que permitem isolar o acesso à persistência e simplificar a lógica do serviço, em conformidade com os requisitos da Pergunta 2(a).
 
@@ -162,4 +156,17 @@ Vantagens desta abordagem:
 
 O modelo atual assume consistência eventual e não implementa mecanismos de reserva temporária de stock. Em cenários de elevada concorrência, isto pode resultar em overselling. Para ambientes de produção, seria necessário adicionar um sistema de reservas com timeout, garantindo que o stock consultado pela Online Store é efetivamente reservado durante o processo de checkout, evitando que duas vendas simultâneas (uma online e outra presencial na mesma loja) resultem em stock negativo.
 
-A Online Store é composto por dois serviços: Payment-service e sales-service são micro-serviços que definem a online-store. Ambos os serviços partilham a mesma base dados. O sales-service é o  micro serviço principal da loja online, comunicando com o payment-service e o stock-service. Assim como as lojas físicas, a loja online recebe os preços do produto global via pub/sub com a tabela dos HQ, podendo dar override do preço do mesmo, em casos de promoções (Black Friday, saldos, etc.). Foi tomada a decisão de que o stock da loja online é o das lojas locais. Esta solução foi escolhida, de modo a facilitar	a gestão de stock e garantir a importância da existência de um serviço stock. Tivemos como exemplo para esta estratégia a loja online da iServices, que na apresentação de um produto junta a informação do stock, do mesmo, por loja.   Todas a lojas publicam para o HQ, a tabela de clientes e a tabela das vendas. O pagamento não é partilhado, uma vez que cada serviço de loja - físicas e online - tratam dos pagamentos de forma diferente. As primeiras tratam localmente, aceitando pagamentos com dinheiro e cartão. Já as segundas utilizam o serviço payment, como intermediário de validar o pagamento da venda, podendo aceitar cartão, PayPal, etc.
+A Online Store é composto por dois serviços: Payment-service e sales-service são micro-serviços que definem a online-store. Ambos os serviços partilham a mesma base dados. O sales-service é o micro serviço principal da loja online, comunicando com o payment-service e o stock-service. Assim como as lojas físicas, a loja online recebe os preços do produto global via pub/sub com a tabela dos HQ, podendo dar override do preço do mesmo, em casos de promoções (Black Friday, saldos, etc.). Foi tomada a decisão de que o stock da loja online é o das lojas locais. Esta solução foi escolhida, de modo a facilitar a gestão de stock e garantir a importância da existência de um serviço stock. Tivemos como exemplo para esta estratégia a loja online da iServices, que na apresentação de um produto junta a informação do stock, do mesmo, por loja.
+
+Todas a lojas publicam para o HQ, a tabela de clientes e a tabela das vendas. O pagamento não é partilhado, uma vez que cada serviço de loja - físicas e online - tratam dos pagamentos de forma diferente. As primeiras tratam localmente, aceitando pagamentos com dinheiro e cartão. Já as segundas utilizam o serviço payment, como intermediário de validar o pagamento da venda, podendo aceitar cartão, PayPal, etc.
+
+Execução Nativa: Implementámos o uso do JdbcTemplate para permitir a execução de comandos de administração do PostgreSQL (CREATE SUBSCRIPTION) que não são suportados pelo JPA convencional.
+
+Novo Endpoint no Controller: Adicionámos o endpoint POST /inventory/subscribe-store que permite ao HQ registar novas lojas sem necessidade de reiniciar o serviço.
+
+Nota sobre Segurança e Trabalho Futuro
+Fragilidade Atual: Atualmente, a passagem de detalhes de conexão (incluindo credenciais de base de dados em texto simples) através do pedido HTTP do HQ para o Stock-Service é reconhecida como uma fragilidade na nossa arquitetura.
+
+Trabalho Futuro: Para mitigar este risco, o roadmap do projeto prevê a implementação de encriptação de ponta-a-ponta e o uso de protocolos de comunicação segura. O objetivo é garantir que apenas estes dois serviços tenham a capacidade de ler o conteúdo sensível dos pedidos, protegendo a integridade e a confidencialidade das credenciais das lojas.
+
+Quando é feita uma reserva de um produto, o stock trata de fazer o decremento e avisa a loja correspondente para que esta atualize o seu inventário local.

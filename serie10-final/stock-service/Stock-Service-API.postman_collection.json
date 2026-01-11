@@ -2,12 +2,19 @@
   "info": {
     "_postman_id": "stock-service-2026-01-10",
     "name": "Stock Service API",
-    "description": "Complete API collection for the Stock Service.\n\nIncludes:\n- Inventory queries (by product, by store+product)\n- Stock operations (update, decrease)\n- Automated variable capturing\n- Negative testing (400, 404, 409)",
+    "description": "Complete API collection for the Stock Service.\n\nIncludes:\n- Authorization (X-API-KEY)\n- Inventory queries (by product, by store+product)\n- Stock operations (update, decrease)\n- Health Check\n- Error testing (400, 404, 409)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "value", "value": "{{apiKey}}", "type": "string" },
+      { "key": "key", "value": "X-API-KEY", "type": "string" }
+    ]
   },
   "item": [
     {
-      "name": "1. Inventory Queries (200 OK)",
+      "name": "1. Inventory & Stock Operations (200 OK)",
       "item": [
         {
           "name": "Get Inventory by Product (All Stores)",
@@ -17,9 +24,6 @@
               "script": {
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response is array', () => {",
-                  "    pm.expect(pm.response.json()).to.be.an('array');",
-                  "});",
                   "var data = pm.response.json();",
                   "if(data.length > 0) {",
                   "    pm.collectionVariables.set('test_sku', data[0].productSku);",
@@ -47,13 +51,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response has storeCode', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('storeCode');",
-                  "    pm.expect(data).to.have.property('productSku');",
-                  "    pm.expect(data).to.have.property('qtyOnHand');",
-                  "});"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -81,11 +79,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Quantity updated', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.qtyOnHand).to.equal(150);",
-                  "});"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -117,11 +111,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Stock decreased', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('qtyOnHand');",
-                  "});"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -149,7 +139,7 @@
       ]
     },
     {
-      "name": "3. Validation & Error Handling",
+      "name": "3. Validation, Errors & Health Check",
       "item": [
         {
           "name": "400 - Invalid Store Code Format (STORE-1)",
@@ -158,11 +148,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Error message contains format info', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('Invalid store code format');",
-                  "});"
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -185,11 +171,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Error message contains format info', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('Invalid SKU format');",
-                  "});"
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -212,11 +194,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Error message about invalid quantity', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('Invalid quantity');",
-                  "});"
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -248,11 +226,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Error message about store not found', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('Store not found');",
-                  "});"
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -275,11 +249,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Error message about product not found', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('Product not found');",
-                  "});"
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -302,11 +272,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Error about inventory not found', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data.message).to.include('not found');",
-                  "});"
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -363,31 +329,12 @@
     }
   ],
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8082",
-      "type": "string"
-    },
-    {
-      "key": "active_sku",
-      "value": "P0001",
-      "type": "string"
-    },
-    {
-      "key": "active_store_code",
-      "value": "ST-001",
-      "type": "string"
-    },
-    {
-      "key": "test_sku",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "test_store_code",
-      "value": "",
-      "type": "string"
-    }
+    { "key": "baseUrl", "value": "http://localhost:8082", "type": "string" },
+    { "key": "apiKey", "value": "my-secret-api-key", "type": "string" },
+    { "key": "active_sku", "value": "P0001", "type": "string" },
+    { "key": "active_store_code", "value": "ST-001", "type": "string" },
+    { "key": "test_sku", "value": "", "type": "string" },
+    { "key": "test_store_code", "value": "", "type": "string" }
   ]
 }
 

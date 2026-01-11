@@ -184,7 +184,7 @@
 	],
 	"variable": [
 		{ "key": "baseUrl", "value": "http://localhost:8083", "type": "string" },
-		{ "key": "apiKey", "value": "12345", "type": "string" },
+		{ "key": "apiKey", "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9", "type": "string" },
 		{ "key": "test_store_code", "value": "ST-001", "type": "string" },
 		{ "key": "test_sku", "value": "P0001", "type": "string" },
 		{ "key": "product_id", "value": "", "type": "string" },

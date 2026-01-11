@@ -122,7 +122,7 @@
 	],
 	"variable": [
 		{ "key": "baseUrl", "value": "http://localhost:8085", "type": "string" },
-		{ "key": "apiKey", "value": "", "type": "string" },
+		{ "key": "apiKey", "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9", "type": "string" },
 		{ "key": "sku", "value": "P0001", "type": "string" },
 		{ "key": "product_id", "value": "P0001", "type": "string" },
 		{ "key": "lastSaleId", "value": "99999", "type": "string" },

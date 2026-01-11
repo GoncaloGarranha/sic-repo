@@ -7,7 +7,9 @@ RUN yum install -y maven
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn clean package -DskipTests && \
+RUN rm -rf target && \
+    rm -rf ~/.m2/repository/sic && \
+    mvn clean package -DskipTests && \
     mv target/*.jar app.jar
 
 FROM amazoncorretto:8

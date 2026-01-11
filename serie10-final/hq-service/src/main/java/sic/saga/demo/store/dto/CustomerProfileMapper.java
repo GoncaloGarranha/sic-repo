@@ -9,7 +9,9 @@ public class CustomerProfileMapper {
                 customer.getId(),
                 customer.getAddress(),
                 customer.getEmail(),
-                customer.getNif()
+                customer.getNif(),
+                customer.getCustomerName(),
+                customer.getPhone()
         );
     }
 }

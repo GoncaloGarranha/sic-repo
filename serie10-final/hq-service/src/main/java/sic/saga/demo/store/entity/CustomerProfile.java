@@ -4,7 +4,7 @@ import javax.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "customer_profile", schema = "shared")
+@Table(name = "customers", schema = "shared")
 public class CustomerProfile {
 
     @Id
@@ -20,6 +20,12 @@ public class CustomerProfile {
     @Column(name = "nif")
     private String nif;
 
+    @Column(name = "customer_name")
+    private String customerName;
+
+    @Column(name = "phone")
+    private String phone;
+
     @Column(name = "created_at", columnDefinition = "timestamptz")
     private Instant createdAt;
 
@@ -28,11 +34,13 @@ public class CustomerProfile {
 
     protected CustomerProfile() {}
 
-    public CustomerProfile(Long id, String email, String address, String nif, Instant createdAt, Instant updatedAt) {
+    public CustomerProfile(Long id, String email, String address, String nif, String customerName, String phone, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.email = email;
         this.address = address;
         this.nif = nif;
+        this.customerName = customerName;
+        this.phone = phone;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -41,6 +49,8 @@ public class CustomerProfile {
     public String getEmail() { return email; }
     public String getAddress() { return address; }
     public String getNif() { return nif; }
+    public String getCustomerName() { return customerName; }
+    public String getPhone() { return phone; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

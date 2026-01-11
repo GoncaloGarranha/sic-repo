@@ -8,12 +8,16 @@ public class CustomerProfileDTO {
     private String address;
     private String email;
     private String nif;
+    private String customerName;
+    private String phone;
 
-    public CustomerProfileDTO(Long id, String address, String email, String nif) {
+    public CustomerProfileDTO(Long id, String address, String email, String nif, String customerName, String phone) {
         this.id = id;
         this.address = address;
         this.email = email;
         this.nif = nif;
+        this.customerName = customerName;
+        this.phone = phone;
     }
 
     public Long getId() {
@@ -28,6 +32,14 @@ public class CustomerProfileDTO {
 
     public String getNif() {
         return nif;
+    }
+
+    public String getCustomerName() {
+        return customerName;
+    }
+
+    public String getPhone() {
+        return phone;
     }
 
 }

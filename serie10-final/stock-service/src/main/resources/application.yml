@@ -25,3 +25,11 @@ logging:
     root: DEBUG
 server:
   port: ${STOCK_SERVICE_PORT:8082}
+
+store:
+  service:
+    # Internal Docker network port for store-service is 8083
+    url: ${STORE_SERVICE_URL:http://store-service:8083}
+
+api:
+  key: ${API_KEY:12345}

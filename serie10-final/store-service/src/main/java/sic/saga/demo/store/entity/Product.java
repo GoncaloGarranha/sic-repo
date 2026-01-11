@@ -29,7 +29,8 @@ public class Product {
     @Column(name = "sku", nullable = false, unique = true)
     private String sku;
 
-    @Column(name = "name", nullable = false)
+    // Column name in replicated schema is product_name
+    @Column(name = "product_name", nullable = false)
     private String name;
 
     @Column(name = "description")

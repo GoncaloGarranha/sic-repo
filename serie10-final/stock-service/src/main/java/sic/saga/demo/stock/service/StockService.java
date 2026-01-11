@@ -24,9 +24,15 @@ SOFTWARE.
 package sic.saga.demo.stock.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 import sic.saga.demo.stock.dto.StoreSubscriptionDTO;
 import sic.saga.demo.stock.entity.Inventory;
 import sic.saga.demo.stock.entity.InventoryId;
@@ -39,7 +45,10 @@ import sic.saga.demo.stock.entity.Store;
 import sic.saga.demo.stock.entity.Product;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -67,6 +76,18 @@ public class StockService {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    @Value("${store.service.url:http://store-service:8083}")
+    private String storeServiceUrl;
+
+    @Value("${api.key:12345}")
+    private String apiKey;
+
+    @Value("${api.key.header:X-API-KEY}")
+    private String apiKeyHeader;
 
     /**
      * Validates store code format (ST-XXX)
@@ -151,10 +172,9 @@ public class StockService {
     }
 
     /**
-     * Decreases stock to support **online** sales.
+     * Decreases stock to support **online** sales by forwarding the request to the store.
      */
-
-    @Transactional
+    @Transactional(readOnly = true)
     public Inventory decreaseStock(String storeCode, String sku, int quantity) {
         validateStoreCodeFormat(storeCode);
         validateSkuFormat(sku);
@@ -163,8 +183,8 @@ public class StockService {
             throw new InvalidQuantityException(quantity);
         }
 
+        // Verify inventory exists and has sufficient stock
         Inventory inventory = inventoryByStoreAndSKU(storeCode, sku);
-
 
         if (inventory.getQtyOnHand().compareTo(BigDecimal.valueOf(quantity)) < 0) {
             throw new InsufficientStockException(
@@ -174,10 +194,41 @@ public class StockService {
             );
         }
 
-        inventory.setQtyOnHand(
-                inventory.getQtyOnHand().subtract(BigDecimal.valueOf(quantity))
-        );
-        return inventoryRepository.save(inventory);
+        // Forward the decrease request to the store service
+        try {
+            String url = storeServiceUrl + "/store-service/inventory";
+            
+            // Create inventory movement request
+            List<Map<String, Object>> inventoryMovements = new ArrayList<>();
+            Map<String, Object> movement = new HashMap<>();
+            movement.put("sku", sku);
+            movement.put("storeCode", storeCode);
+            movement.put("quantity", BigDecimal.valueOf(quantity));
+            inventoryMovements.add(movement);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set(apiKeyHeader, apiKey);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<List<Map<String, Object>>> entity = new HttpEntity<>(inventoryMovements, headers);
+
+            log.info("Forwarding decrease stock request to store: {} for SKU: {} quantity: {}", storeCode, sku, quantity);
+            
+            ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                throw new RuntimeException("Failed to decrease stock at store: " + response.getStatusCode());
+            }
+
+            log.info("Successfully decreased stock at store: {}", storeCode);
+            
+            // Return the inventory with updated quantity (will be replicated back)
+            inventory.setQtyOnHand(inventory.getQtyOnHand().subtract(BigDecimal.valueOf(quantity)));
+            return inventory;
+            
+        } catch (Exception e) {
+            log.error("Error forwarding decrease stock request to store: {}", e.getMessage());
+            throw new RuntimeException("Failed to decrease stock at store: " + e.getMessage(), e);
+        }
     }
 
     public void createDynamicSubscription(

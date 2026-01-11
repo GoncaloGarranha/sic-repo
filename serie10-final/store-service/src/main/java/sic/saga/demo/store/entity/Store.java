@@ -122,7 +122,8 @@ public class Store {
         return updatedAt;
     }
 
-    @Column(name = "name", nullable = false)
+    // Table column is named store_name in the replicated schema
+    @Column(name = "store_name", nullable = false)
     private String name;
 
     @Column(name = "address")

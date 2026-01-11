@@ -58,12 +58,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 @RestController
 @RestControllerAdvice
-public class StockServiceController {
+public class StoreServiceController {
     private Logger __logger = LoggerFactory.getLogger(getClass());
     private StoreService storeService;
 
     @Autowired
-    public StockServiceController(StoreService storeService) {
+        public StoreServiceController(StoreService storeService) {
         this.storeService = storeService;
     }
 

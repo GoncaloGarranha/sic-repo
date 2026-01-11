@@ -28,6 +28,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import sic.saga.demo.order.entity.StorePriceOverride;
+import sic.saga.demo.order.entity.StorePriceOverrideID;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +38,7 @@ import java.util.UUID;
  * Provides access to hq.store_price_override table
  */
 @Repository
-public interface StorePriceOverrideRepository extends JpaRepository<StorePriceOverride, StorePriceOverride.StorePriceOverrideId> {
+public interface StorePriceOverrideRepository extends JpaRepository<StorePriceOverride, StorePriceOverrideID> {
 
     /**
      * Find price override for a specific store and product
@@ -45,7 +46,7 @@ public interface StorePriceOverrideRepository extends JpaRepository<StorePriceOv
      * @param productId Product UUID
      * @return Optional containing the price override if found
      */
-    @Query("SELECT spo FROM StorePriceOverride spo WHERE spo.storeId = :storeId AND spo.productId = :productId")
+    @Query("SELECT spo FROM StorePriceOverride spo WHERE spo.id.storeId = :storeId AND spo.id.productId = :productId")
     Optional<StorePriceOverride> findByStoreIdAndProductId(@Param("storeId") Long storeId, @Param("productId") Long productId);
 }
 

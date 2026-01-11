@@ -34,7 +34,7 @@ import java.time.Instant;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
-@Table(name = "stores", schema = "retail")
+@Table(name = "store", schema = "hq")
 public class Store {
 
     public Store(String code, String name, String address, String phone, String timezone) {

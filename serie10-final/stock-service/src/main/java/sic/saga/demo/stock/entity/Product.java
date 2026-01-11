@@ -31,18 +31,18 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "products", schema = "retail")
+@Table(name = "product", schema = "hq")
 public class Product {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    // IDs are replicated from HQ; no local generation
     @Column(name = "product_id")
     private Long id;
 
     @Column(name = "sku", nullable = false, unique = true)
     private String sku;
 
-    @Column(name = "name", nullable = false)
+    @Column(name = "product_name", nullable = false)
     private String name;
 
     @Column(name = "description")
@@ -50,6 +50,9 @@ public class Product {
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+
+    @Column(name = "global_price", nullable = false)
+    private java.math.BigDecimal globalPrice;
 
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "timestamptz")
     @Generated(GenerationTime.ALWAYS)
@@ -96,6 +99,10 @@ public class Product {
         this.active = active;
     }
 
+    public void setGlobalPrice(java.math.BigDecimal globalPrice) {
+        this.globalPrice = globalPrice;
+    }
+
     public String getSku() {
         return sku;
     }
@@ -110,6 +117,10 @@ public class Product {
 
     public boolean isActive() {
         return active;
+    }
+
+    public java.math.BigDecimal getGlobalPrice() {
+        return globalPrice;
     }
 
     public Product() {

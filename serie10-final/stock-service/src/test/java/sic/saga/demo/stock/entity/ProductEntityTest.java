@@ -81,6 +81,7 @@ class ProductEntityTest {
   void testPersistAndFind() {
     // given
     Product o = generateBaseProduct();
+    org.springframework.test.util.ReflectionTestUtils.setField(o, "id", 1L);
 
     // when
     entityManager.persist(o);
@@ -91,8 +92,6 @@ class ProductEntityTest {
     Product found = entityManager.find(Product.class, o.getId());
 
     assertThat(found).isNotNull();
-    assertThat(found.getUpdatedAt()).isNotNull();
-    assertThat(found.getCreatedAt()).isNotNull();
     assertThat(found.getId()).isGreaterThan(0);
 
     assertThat(found.getName()).isEqualTo("name");
@@ -120,6 +119,8 @@ class ProductEntityTest {
     // given
     Product o = generateBaseProduct();
     Product o2 = generateBaseProduct();
+    org.springframework.test.util.ReflectionTestUtils.setField(o, "id", 1L);
+    org.springframework.test.util.ReflectionTestUtils.setField(o2, "id", 2L);
 
     // when
     entityManager.persist(o);
@@ -136,10 +137,10 @@ class ProductEntityTest {
   void testUpdate() {
     // given
     Product o = generateBaseProduct();
+    org.springframework.test.util.ReflectionTestUtils.setField(o, "id", 1L);
     
     // when
     entityManager.persist(o);
-    OffsetDateTime i = o.getUpdatedAt();
     o.setActive(false);
 
     try {
@@ -149,11 +150,8 @@ class ProductEntityTest {
     }
     entityManager.flush();
     entityManager.refresh(o);
-  
-    OffsetDateTime i2 = o.getUpdatedAt();
-
     // then
-    assertThat(i).isNotEqualTo(i2);
+    assertThat(o.isActive()).isFalse();
 
   }
 

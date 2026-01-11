@@ -18,7 +18,7 @@ import java.time.Instant;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
-@Table(name = "products", schema = "retail")
+@Table(name = "product", schema = "hq")
 public class Product {
 
     @Id

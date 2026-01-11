@@ -83,8 +83,8 @@ SELECT
 
 INSERT INTO retail.inventory (store_id, product_id, qty_on_hand, safety_stock)
 SELECT s.store_id, p.product_id, 100, 10
-FROM retail.stores s
-CROSS JOIN retail.products p
+FROM hq.store s
+CROSS JOIN hq.product p
 ON CONFLICT (store_id, product_id) DO NOTHING;
 
 DROP FUNCTION IF EXISTS retail._pick(anyarray);

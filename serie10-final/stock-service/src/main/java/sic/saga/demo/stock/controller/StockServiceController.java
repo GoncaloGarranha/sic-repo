@@ -23,10 +23,7 @@ SOFTWARE.
 */
 package sic.saga.demo.stock.controller;
 
-import sic.saga.demo.stock.dto.DecreaseStockRequestDTO;
-import sic.saga.demo.stock.dto.InventoryDTO;
-import sic.saga.demo.stock.dto.InventoryMapper;
-import sic.saga.demo.stock.dto.UpdateStockRequestDTO;
+import sic.saga.demo.stock.dto.*;
 import sic.saga.demo.stock.entity.Inventory;
 import sic.saga.demo.stock.service.StockService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +46,7 @@ public class StockServiceController {
    
     @Autowired
     private StockService stockService;
+
 
     @Operation(summary = "Get stock of a product across all stores")
     @ApiResponses(value = {
@@ -117,6 +115,23 @@ public class StockServiceController {
         );
 
         return InventoryMapper.toDTO(inventory);
+    }
+
+    @Operation(summary = "Subscribe to a new store's database for logical replication")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Subscription created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid store code or connection details")
+    })
+    @PostMapping("/inventory/subscribe-store")
+    public void subscribeStore(@RequestBody StoreSubscriptionDTO request) {
+        stockService.createDynamicSubscription(
+                request.getStoreCode(),
+                request.getHost(),
+                request.getPort(),
+                request.getDbName(),
+                request.getUsername(),
+                request.getPassword()
+        );
     }
 
 }

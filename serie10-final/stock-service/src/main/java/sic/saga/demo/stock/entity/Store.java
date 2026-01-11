@@ -33,7 +33,7 @@ import java.time.Instant;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
-@Table(name = "stores", schema = "retail")
+@Table(name = "store", schema = "hq")
 public class Store {
 
     public Store(String code, String name, String address, String phone, String timezone) {
@@ -61,7 +61,7 @@ public class Store {
     public Store(){ updatedAt=Instant.now();}
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    // IDs are replicated from HQ; no local generation
     @Column(name = "store_id")
     private Long id;
 
@@ -138,7 +138,7 @@ public class Store {
         return updatedAt;
     }
 
-    @Column(name = "name", nullable = false)
+    @Column(name = "store_name", nullable = false)
     private String name;
 
     @Column(name = "address")

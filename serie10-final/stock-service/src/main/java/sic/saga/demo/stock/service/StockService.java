@@ -24,8 +24,10 @@ SOFTWARE.
 package sic.saga.demo.stock.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sic.saga.demo.stock.dto.StoreSubscriptionDTO;
 import sic.saga.demo.stock.entity.Inventory;
 import sic.saga.demo.stock.entity.InventoryId;
 import sic.saga.demo.stock.exception.*;
@@ -62,6 +64,9 @@ public class StockService {
 
     @Autowired
     private StoreRepository storeRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     /**
      * Validates store code format (ST-XXX)
@@ -173,5 +178,38 @@ public class StockService {
                 inventory.getQtyOnHand().subtract(BigDecimal.valueOf(quantity))
         );
         return inventoryRepository.save(inventory);
+    }
+
+    public void createDynamicSubscription(
+            String storeCode,
+            String host,
+            int port,
+            String dbName,
+            String username,
+            String password
+    ) {
+        // 1. Format validation using existing logic
+        validateStoreCodeFormat(storeCode);
+
+        // 2. Generate a unique subscription name for PostgreSQL
+        String subName = "sub_inventory_" + storeCode.toLowerCase().replace("-", "_");
+
+        // 3. Build the native SQL command
+        // Ensure the publication 'pub_inventory_store' is already created in the store DB
+        String sql = String.format(
+                "CREATE SUBSCRIPTION %s " +
+                        "CONNECTION 'host=%s port=%d dbname=%s user=%s password=%s' " +
+                        "PUBLICATION pub_inventory_store " +
+                        "WITH (copy_data = true, create_slot = true, enabled = true)",
+                subName, host, port, dbName, username, password
+        );
+
+        try {
+            log.info("Creating logical subscription for {}: {}", storeCode, subName);
+            jdbcTemplate.execute(sql);
+        } catch (Exception e) {
+            log.error("Error creating subscription for store {}", storeCode, e);
+            throw new RuntimeException("Technical failure connecting to the store database: " + e.getMessage());
+        }
     }
 }

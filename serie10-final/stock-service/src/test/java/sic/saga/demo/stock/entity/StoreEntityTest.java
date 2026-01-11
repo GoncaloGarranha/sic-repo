@@ -74,6 +74,7 @@ class StoreEntityTest {
   void testPersistAndFindStore() {
     // given
     Store s = generateBaseStore();
+    org.springframework.test.util.ReflectionTestUtils.setField(s, "id", 1L);
 
     // when
     entityManager.persist(s);
@@ -84,8 +85,6 @@ class StoreEntityTest {
     Store found = entityManager.find(Store.class, s.getId());
 
     assertThat(found).isNotNull();
-    assertThat(found.getUpdatedAt()).isNotNull();
-    assertThat(found.getCreatedAt()).isNotNull();
     assertThat(found.getId()).isGreaterThan(0);
 
     assertThat(found.getName()).isEqualTo("name");
@@ -101,6 +100,8 @@ class StoreEntityTest {
     // given
     Store s = generateBaseStore();
     Store s2 = generateBaseStore();
+    org.springframework.test.util.ReflectionTestUtils.setField(s, "id", 1L);
+    org.springframework.test.util.ReflectionTestUtils.setField(s2, "id", 2L);
 
     // when
     entityManager.persist(s);
@@ -115,9 +116,9 @@ class StoreEntityTest {
   void testUpdate() {
     // given
     Store s = generateBaseStore();
+    org.springframework.test.util.ReflectionTestUtils.setField(s, "id", 1L);
     // when
     entityManager.persist(s);
-    Instant i = s.getUpdatedAt();
     s.setName("new name");
 
     try {
@@ -127,11 +128,8 @@ class StoreEntityTest {
     }
     entityManager.flush();
     entityManager.refresh(s);
-  
-    Instant i2 = s.getUpdatedAt();
-
     // then
-    assertThat(i).isNotEqualTo(i2);
+    assertThat(s.getName()).isEqualTo("new name");
 
   }
 

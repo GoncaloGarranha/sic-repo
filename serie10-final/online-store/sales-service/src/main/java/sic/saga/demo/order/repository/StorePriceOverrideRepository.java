@@ -46,6 +46,6 @@ public interface StorePriceOverrideRepository extends JpaRepository<StorePriceOv
      * @return Optional containing the price override if found
      */
     @Query("SELECT spo FROM StorePriceOverride spo WHERE spo.storeId = :storeId AND spo.productId = :productId")
-    Optional<StorePriceOverride> findByStoreIdAndProductId(@Param("storeId") UUID storeId, @Param("productId") UUID productId);
+    Optional<StorePriceOverride> findByStoreIdAndProductId(@Param("storeId") Long storeId, @Param("productId") Long productId);
 }
 

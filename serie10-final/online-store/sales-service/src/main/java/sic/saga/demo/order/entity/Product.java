@@ -1,140 +1,68 @@
-/*
-MIT License
-
-Copyright (c) 2025, Nuno Datia, ISEL
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/
 package sic.saga.demo.order.entity;
 
 import javax.persistence.*;
+import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.GenerationTime;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.math.BigDecimal;
-import java.time.ZonedDateTime;
-import java.util.UUID;
+import java.time.Instant;
 
-/**
- * Product entity - maps to hq.product table
- * This is a read-only entity for sales-service to query product information
- */
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "product", schema = "hq")
 public class Product {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "product_id")
-    private UUID productId;
+    private Long id;
 
-    @Column(name = "sku", unique = true, nullable = false)
+    @Column(name = "sku", nullable = false, unique = true)
     private String sku;
 
     @Column(name = "product_name", nullable = false)
-    private String productName;
+    private String name;
 
     @Column(name = "description")
     private String description;
 
-    @Column(name = "global_price", nullable = false)
+    @Column(name = "global_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal globalPrice;
 
-    @Column(name = "is_active")
-    private Boolean isActive;
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
 
-    @Column(name = "created_at")
-    private ZonedDateTime createdAt;
+    @Column(name = "created_at", updatable = false, columnDefinition = "timestamptz")
+    @Generated(GenerationTime.INSERT)
+    private Instant createdAt;
 
-    @Column(name = "updated_at")
-    private ZonedDateTime updatedAt;
+    @Column(name = "updated_at", columnDefinition = "timestamptz")
+    @Generated(GenerationTime.ALWAYS)
+    private Instant updatedAt;
 
-    // Constructors
-    public Product() {
-    }
+    protected Product() {}
 
-    public Product(UUID productId, String sku, String productName, BigDecimal globalPrice) {
-        this.productId = productId;
+    // Full constructor
+    public Product(String sku, String name, String description, BigDecimal globalPrice, boolean active) {
         this.sku = sku;
-        this.productName = productName;
-        this.globalPrice = globalPrice;
-    }
-
-    // Getters and Setters
-    public UUID getProductId() {
-        return productId;
-    }
-
-    public void setProductId(UUID productId) {
-        this.productId = productId;
-    }
-
-    public String getSku() {
-        return sku;
-    }
-
-    public void setSku(String sku) {
-        this.sku = sku;
-    }
-
-    public String getProductName() {
-        return productName;
-    }
-
-    public void setProductName(String productName) {
-        this.productName = productName;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
+        this.name = name;
         this.description = description;
-    }
-
-    public BigDecimal getGlobalPrice() {
-        return globalPrice;
-    }
-
-    public void setGlobalPrice(BigDecimal globalPrice) {
         this.globalPrice = globalPrice;
+        this.active = active;
     }
 
-    public Boolean getIsActive() {
-        return isActive;
-    }
+    public Long getId() { return id; }
+    public String getSku() { return sku; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public BigDecimal getGlobalPrice() { return globalPrice; }
+    public boolean isActive() { return active; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 
-    public void setIsActive(Boolean isActive) {
-        this.isActive = isActive;
-    }
-
-    public ZonedDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(ZonedDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public ZonedDateTime getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(ZonedDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
+    public void setSku(String sku) { this.sku = sku; }
+    public void setName(String name) { this.name = name; }
+    public void setDescription(String description) { this.description = description; }
+    public void setGlobalPrice(BigDecimal globalPrice) { this.globalPrice = globalPrice; }
+    public void setActive(boolean active) { this.active = active; }
 }
-

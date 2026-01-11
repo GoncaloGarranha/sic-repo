@@ -37,7 +37,7 @@ public class Store {
 
     @Id
     @Column(name = "store_id")
-    private UUID storeId;
+    private Long storeId;
 
     @Column(name = "code", unique = true, nullable = false)
     private String code;
@@ -65,11 +65,11 @@ public class Store {
     }
 
     // Getters and Setters
-    public UUID getStoreId() {
+    public Long getStoreId() {
         return storeId;
     }
 
-    public void setStoreId(UUID storeId) {
+    public void setStoreId(Long storeId) {
         this.storeId = storeId;
     }
 

@@ -363,11 +363,11 @@ public class OrderService {
             return finalPrice;
         }
 
-        UUID storeId = storeOpt.get().getStoreId();
+        Long storeId = storeOpt.get().getStoreId();
         __logger.debug("Found online store with ID: {}", storeId);
 
         Optional<StorePriceOverride> priceOverrideOpt = storePriceOverrideRepository
-                .findByStoreIdAndProductId(storeId, product.getProductId());
+                .findByStoreIdAndProductId(storeId, product.getId());
 
         if (priceOverrideOpt.isPresent()) {
             finalPrice = priceOverrideOpt.get().getLocalPrice();
@@ -410,7 +410,7 @@ public class OrderService {
     private ProductInventoryResponseDTO buildProductInventoryResponse(Product product, BigDecimal finalPrice, List<InventoryDTO> inventoryList) {
         return new ProductInventoryResponseDTO(
                 product.getSku(),
-                product.getProductName(),
+                product.getName(),
                 finalPrice,
                 inventoryList
         );

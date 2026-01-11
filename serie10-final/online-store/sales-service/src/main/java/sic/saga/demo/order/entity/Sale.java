@@ -16,7 +16,7 @@ public class Sale {
     private Long id;
 
     @Column(name = "saga_id", nullable = false, unique = true, length = 36)
-    private String sagaId;
+    private Long sagaId;
 
     @Column(name = "customer_id")
     private Integer customerId;
@@ -58,7 +58,7 @@ public class Sale {
         this.updatedAt = ZonedDateTime.now();
     }
 
-    public Sale(String sagaId, String customerName, String customerEmail, BigDecimal totalAmount) {
+    public Sale(Long sagaId, String customerName, String customerEmail, BigDecimal totalAmount) {
         this();
         this.sagaId = sagaId;
         this.customerName = customerName;
@@ -104,11 +104,11 @@ public class Sale {
         this.id = id;
     }
 
-    public String getSagaId() {
+    public Long getSagaId() {
         return sagaId;
     }
 
-    public void setSagaId(String sagaId) {
+    public void setSagaId(Long sagaId) {
         this.sagaId = sagaId;
     }
 

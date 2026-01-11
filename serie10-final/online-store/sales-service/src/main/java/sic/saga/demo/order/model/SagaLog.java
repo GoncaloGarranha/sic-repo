@@ -27,13 +27,16 @@ import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.Table;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
 import java.time.ZonedDateTime;
 
 @Entity
 @Table(name = "sagalog")
 public class SagaLog {
     @Id
-    String id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    Long id;
     int state;
 
     @Column(name = "orderinfo")
@@ -62,11 +65,11 @@ public class SagaLog {
         this.createdAt = createdAt;
     }
 
-    public String getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
@@ -89,11 +92,16 @@ public class SagaLog {
         this.orderInfo = orderInfo;
     }
 
-    public SagaLog(String id, int state, String orderinfo) {
+    public SagaLog(Long id, int state, String orderinfo) {
         this.id = id;
         this.state = state;
         this.orderInfo = orderinfo;
         this.createdAt = ZonedDateTime.now();
     }
 
+    public SagaLog(int state, String orderinfo) {
+        this.state = state;
+        this.orderInfo = orderinfo;
+        this.createdAt = ZonedDateTime.now();
+    }
 }

@@ -33,6 +33,8 @@ public class OrderMessage {
      private String cardid;
      private String issuer;
      private String storeId;
+     private String customerName;
+     private String customerEmail;
 
      @JsonProperty("itemList")
      private List<ItemList> itemList;
@@ -69,6 +71,22 @@ public class OrderMessage {
 
      public void setStoreId(String storeId) {
           this.storeId = storeId;
+     }
+
+     public String getCustomerName() {
+          return customerName;
+     }
+
+     public void setCustomerName(String customerName) {
+          this.customerName = customerName;
+     }
+
+     public String getCustomerEmail() {
+          return customerEmail;
+     }
+
+     public void setCustomerEmail(String customerEmail) {
+          this.customerEmail = customerEmail;
      }
 
      public OrderMessage() {

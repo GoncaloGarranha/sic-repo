@@ -28,6 +28,8 @@ import org.springframework.http.HttpStatus;
 import sic.saga.demo.order.dto.InventoryDTO;
 import sic.saga.demo.order.dto.ProductInventoryResponseDTO;
 import sic.saga.demo.order.entity.Product;
+import sic.saga.demo.order.entity.SaleStatus;
+import sic.saga.demo.order.entity.Sale;
 import sic.saga.demo.order.entity.Store;
 import sic.saga.demo.order.entity.StorePriceOverride;
 import sic.saga.demo.order.model.ItemList;
@@ -62,6 +64,9 @@ public class OrderService {
 
     @Autowired
     private SagaLogRepository _repo;
+
+    @Autowired
+    private SalesService salesService;
 
     @Autowired
     private ProductRepository productRepository;
@@ -127,20 +132,23 @@ public class OrderService {
 
         try {
             saga = nextState(saga, State.START);
+            __logger.info("Starting SAGA with ID: " + saga.getId());
 
             if (!executeStockReservation(order, storeId, saga)) {
                 return State.ERROR;
             }
 
+            __logger.info("Stock reserved, proceeding to payment...");
+
             if (!executePayment(order, storeId, transactionId, saga)) {
                 return State.ERROR;
             }
-
+            __logger.info("Payment successful, proceeding to decrease stock...");
             if (!executeStockDecrease(order, storeId, transactionId, saga)) {
                 return State.ERROR;
             }
-
-            return completeSuccessfully(saga);
+            __logger.info("Stock decreased successfully.");
+            return completeSuccessfully(saga, order, transactionId);
 
         } catch (Exception e) {
             return handleSagaException(order, saga, transactionId, storeId, e);
@@ -216,11 +224,32 @@ public class OrderService {
     }
 
     /**
-     * Complete saga successfully
+     * Complete saga successfully and create the Sale
      */
-    private State completeSuccessfully(SagaLog saga) {
+    private State completeSuccessfully(SagaLog saga, OrderMessage order, String transactionId) {
         nextState(saga, State.COMPLETE);
         __logger.info("[Saga {}] SAGA completed successfully!", saga.getId());
+        
+        // Create Sale entity
+        Sale sale = new Sale();
+        sale.setCustomerName(order.getCustomerName());
+        __logger.info("Customer Name: {}", order.getCustomerName());
+        sale.setCustomerEmail(order.getCustomerEmail());
+        __logger.info("Customer Email: {}", order.getCustomerEmail());
+        sale.setPaymentTransactionId(transactionId);
+        __logger.info("Payment Transaction ID: {}", transactionId);
+        sale.setStatus(SaleStatus.COMPLETED);
+        __logger.info("Sale Status: {}", SaleStatus.COMPLETED);
+        sale.setTotalAmount(getTotal(order));
+        __logger.info("Total Amount: {}", getTotal(order));
+        sale.setCreatedAt(java.time.ZonedDateTime.now());
+        __logger.info("Sale created at: {}", java.time.ZonedDateTime.now());
+        sale.setUpdatedAt(java.time.ZonedDateTime.now());
+        __logger.info("Sale updated at: {}", java.time.ZonedDateTime.now());
+        
+        salesService.createSale(sale);
+        __logger.info("[Saga {}] Sale created successfully", saga.getId());
+        
         return State.COMPLETE;
     }
 
@@ -233,20 +262,17 @@ public class OrderService {
         return State.ERROR;
     }
 
-
-
-    public SagaLog getSaga(String sagaIdr) {
-        return _repo.findById(sagaIdr).orElse(null);
+    public SagaLog getSaga(Long sagaId) {
+        return _repo.findById(sagaId).orElse(null);
     }
 
     @Transactional
     public SagaLog init(OrderMessage order) {
-        UUID uuid = UUID.randomUUID();
-        __logger.info("Initializing saga for order: {} and id: {}", order, uuid);
+        __logger.info("Initializing saga for order: {}", order);
 
         String orderJson = order.toString();
         State initialState = State.START;
-        SagaLog saga = new SagaLog(uuid.toString(), initialState.getValue(), orderJson);
+        SagaLog saga = new SagaLog(initialState.getValue(), orderJson);
 
         _repo.saveAndFlush(saga);
         return saga;

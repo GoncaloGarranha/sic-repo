@@ -32,9 +32,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class SaleResponseDTO {
-
     private Long saleId;
-    private String sagaId;
+    private Long sagaId;
     private String customerName;
     private String customerEmail;
     private BigDecimal totalAmount;
@@ -74,11 +73,11 @@ public class SaleResponseDTO {
         this.saleId = saleId;
     }
 
-    public String getSagaId() {
+    public Long getSagaId() {
         return sagaId;
     }
 
-    public void setSagaId(String sagaId) {
+    public void setSagaId(Long sagaId) {
         this.sagaId = sagaId;
     }
 

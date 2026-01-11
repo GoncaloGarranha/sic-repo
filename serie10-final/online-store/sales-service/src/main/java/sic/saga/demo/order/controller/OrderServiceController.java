@@ -88,9 +88,19 @@ public class OrderServiceController {
         OrderMessage orderMsg = new OrderMessage();
         orderMsg.setCardid(request.getCardNumber());
         orderMsg.setIssuer(request.getIssuer());
-        orderMsg.setStoreId(request.getStoreId());
+        orderMsg.setStoreId(resolveStoreId(request.getStoreId()));
+        orderMsg.setCustomerName(request.getCustomerName());
+        orderMsg.setCustomerEmail(request.getCustomerEmail());
         orderMsg.setItemLists(convertItems(request.getItems()));
         return orderMsg;
+    }
+
+    private String resolveStoreId(String requestedStoreId) {
+        // Default online store when the client omits the store id
+        if (requestedStoreId == null || requestedStoreId.trim().isEmpty()) {
+            return "S000";
+        }
+        return requestedStoreId.trim();
     }
 
     /**
@@ -162,7 +172,7 @@ public class OrderServiceController {
 
 
     @GetMapping("/order-service/{sagaId}")
-    public ResponseEntity<String> createRequest(@PathVariable String sagaId) throws Exception {
+    public ResponseEntity<String> createRequest(@PathVariable Long sagaId) throws Exception {
         // process the object
         SagaLog s = _service.getSaga(sagaId);
 

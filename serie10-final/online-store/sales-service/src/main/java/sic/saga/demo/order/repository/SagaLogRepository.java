@@ -28,7 +28,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
 
-public interface SagaLogRepository extends JpaRepository<SagaLog, String> {
-    Optional<SagaLog> findById(String id);
+public interface SagaLogRepository extends JpaRepository<SagaLog, Long> {
+    Optional<SagaLog> findById(Long id);
     Optional<SagaLog> findByOrderInfo(String orderinfo);
 }

@@ -6,7 +6,7 @@ public class SaleNotFoundException extends RuntimeException {
         super("Sale not found with ID: " + saleId);
     }
 
-    public SaleNotFoundException(String sagaId) {
+    public SaleNotFoundException(Long sagaId, boolean isSaga) {
         super("Sale not found with SAGA ID: " + sagaId);
     }
 }

@@ -61,6 +61,14 @@ public class SalesService {
     }
 
     /**
+     * Create a new sale (called after successful SAGA completion)
+     */
+    @Transactional
+    public Sale createSale(Sale sale) {
+        return saleRepository.saveAndFlush(sale);
+    }
+
+    /**
      * Convert sale to response DTO
      */
     public SaleResponseDTO toResponseDTO(Sale sale) {

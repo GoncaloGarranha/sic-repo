@@ -35,7 +35,7 @@ services:
     volumes:
       - ./database/payment-data:/var/lib/postgresql/data
       - ./my-postgres.conf:/etc/postgresql/postgresql.conf
-      - ./payment-service/setup-payment:/docker-entrypoint-initdb.d
+      - ./payment-service/setup-master:/docker-entrypoint-initdb.d
     environment:
       - POSTGRES_PASSWORD=payment_passwd123
       - POSTGRES_DB=payment_db

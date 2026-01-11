@@ -7,8 +7,11 @@ Write-Host "`n=== CLEANING UP REPLICATION ===" -ForegroundColor Yellow
 
 # Drop all subscriptions and slots
 Write-Host "`nDropping Stock subscriptions..." -ForegroundColor Cyan
-docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_stores_from_hq;" 2>&1 | Out-Null
-docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_products_from_hq;" 2>&1 | Out-Null
+docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_stores_from_hq CASCADE;" 2>&1 | Out-Null
+docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_stock_stores_from_hq CASCADE;" 2>&1 | Out-Null
+docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_products_from_hq CASCADE;" 2>&1 | Out-Null
+docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_stock_products_from_hq CASCADE;" 2>&1 | Out-Null
+docker exec -i sic-stock-db psql -U postgres -d stock_service -c "DROP SUBSCRIPTION IF EXISTS sub_inventory_from_store CASCADE;" 2>&1 | Out-Null
 
 Write-Host "Dropping Store subscriptions..." -ForegroundColor Cyan
 docker exec -i sic-store-db psql -U postgres -d store_service -c "DROP SUBSCRIPTION IF EXISTS sub_stores_from_hq;" 2>&1 | Out-Null

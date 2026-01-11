@@ -110,10 +110,10 @@ foreach ($pub in $publications) {
 }
 
 # ==============================================================================
-# 4. POPULATE INITIAL DATA (V3 migrations)
+# 4. POPULATE HQ DATA (V3 migrations - FIRST!)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 4: Populating initial data (V3)" -ForegroundColor Cyan
+Write-Host "Step 4: Populating HQ data (V3)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "Populating HQ data (stores, products, associations)..."
@@ -129,6 +129,79 @@ if (Test-Path $hqFile) {
     }
 }
 
+# ==============================================================================
+# 5. CREATE HQ SUBSCRIPTIONS (Store and Stock must receive stores/products first!)
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 5: Creating HQ subscriptions (for Store & Stock)" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
+$hqSubscriptions = @(
+    @{
+        name = "Store → Stores from HQ"
+        container = "sic-store-db"
+        db = "store_service"
+        sql = "CREATE SUBSCRIPTION sub_stores_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_store_metadata WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+    @{
+        name = "Store → Products from HQ"
+        container = "sic-store-db"
+        db = "store_service"
+        sql = "CREATE SUBSCRIPTION sub_products_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_product_to_store WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+    @{
+        name = "Stock → Stores from HQ"
+        container = "sic-stock-db"
+        db = "stock_service"
+        sql = "CREATE SUBSCRIPTION sub_stock_stores_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_store_metadata WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+    @{
+        name = "Stock → Products from HQ"
+        container = "sic-stock-db"
+        db = "stock_service"
+        sql = "CREATE SUBSCRIPTION sub_stock_products_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_product_to_store WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+    @{
+        name = "Sales → Products from HQ"
+        container = "sic-sales-db"
+        db = "sales_service"
+        sql = "CREATE SUBSCRIPTION sub_hq_to_sales CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_product_to_sales WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+)
+
+foreach ($sub in $hqSubscriptions) {
+    Write-Info "Creating: $($sub.name)"
+    $result = docker exec -i $sub.container psql -U postgres -d $sub.db -c $sub.sql 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        Write-Success "$($sub.name)"
+    } else {
+        if ($result -match "already exists|duplicate" -or $LASTEXITCODE -eq 0) {
+            Write-Success "$($sub.name) (already exists)"
+        } else {
+            Write-Host "Output: $result"
+            Write-Error- "$($sub.name): $result"
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+
+# ==============================================================================
+# 6. WAIT FOR HQ REPLICATION TO COMPLETE
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 6: Waiting for HQ replication to sync stores/products" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
+Write-Wait "Waiting 5 seconds for stores/products to replicate..."
+Start-Sleep -Seconds 5
+
+# ==============================================================================
+# 7. POPULATE STORE DATA (NOW IT HAS stores/products from HQ!)
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 7: Populating Store data (V3)" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
 Write-Info "Populating Store data..."
 $storeFile = "store-service/setup-master/V3__03-populate.sql"
 if (Test-Path $storeFile) {
@@ -138,8 +211,53 @@ if (Test-Path $storeFile) {
         Write-Success "Store data populated"
     } else {
         Write-Host "Output: $result"
+        Write-Error- "Failed to populate Store data"
     }
 }
+
+# ==============================================================================
+# 8. CREATE STORE→STOCK INVENTORY SUBSCRIPTION (NOW Store HAS inventory!)
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 8: Creating Store→Stock inventory subscription" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
+$storeStockSubscription = @{
+    name = "Stock → Inventory from Store"
+    container = "sic-stock-db"
+    db = "stock_service"
+    sql = "CREATE SUBSCRIPTION sub_inventory_from_store CONNECTION 'host=store-db port=5432 dbname=store_service user=rep_user password=rep_password' PUBLICATION pub_inventory_from_store_001 WITH (copy_data = true, create_slot = true, enabled = true);"
+}
+
+Write-Info "Creating: $($storeStockSubscription.name)"
+$result = docker exec -i $storeStockSubscription.container psql -U postgres -d $storeStockSubscription.db -c $storeStockSubscription.sql 2>&1
+if ($LASTEXITCODE -eq 0) {
+    Write-Success "$($storeStockSubscription.name)"
+} else {
+    if ($result -match "already exists|duplicate" -or $LASTEXITCODE -eq 0) {
+        Write-Success "$($storeStockSubscription.name) (already exists)"
+    } else {
+        Write-Host "Output: $result"
+        Write-Error- "$($storeStockSubscription.name): $result"
+    }
+}
+
+# ==============================================================================
+# 9. WAIT FOR STORE→STOCK REPLICATION TO COMPLETE
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 9: Waiting for inventory replication to sync" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
+Write-Wait "Waiting 5 seconds for inventory to replicate..."
+Start-Sleep -Seconds 5
+
+# ==============================================================================
+# 10. POPULATE REMAINING DATA (Sales, Payment)
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 10: Populating remaining data (V3)" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "Populating Sales data..."
 $salesFile = "online-store/sales-service/setup-master/V3__03-populate.sql"
@@ -166,43 +284,13 @@ if (Test-Path $paymentFile) {
 }
 
 # ==============================================================================
-# 5. CREATE AND ENABLE SUBSCRIPTIONS (one by one)
+# 11. CREATE REMAINING SUBSCRIPTIONS (HQ ← Store/Online)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 5: Creating subscriptions" -ForegroundColor Cyan
+Write-Host "Step 11: Creating remaining subscriptions" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
-$subscriptions = @(
-    @{
-        name = "Store → Stores from HQ"
-        container = "sic-store-db"
-        db = "store_service"
-        sql = "CREATE SUBSCRIPTION sub_stores_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_store_metadata WITH (copy_data = true, create_slot = true, enabled = true);"
-    }
-    @{
-        name = "Store → Products from HQ"
-        container = "sic-store-db"
-        db = "store_service"
-        sql = "CREATE SUBSCRIPTION sub_products_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_product_to_store WITH (copy_data = true, create_slot = true, enabled = true);"
-    }
-    @{
-        name = "Stock → Stores from HQ"
-        container = "sic-stock-db"
-        db = "stock_service"
-        sql = "CREATE SUBSCRIPTION sub_stores_from_hq CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_store_metadata WITH (copy_data = true, create_slot = true, enabled = true);"
-    }
-    @{
-        name = "Stock → Inventory from Store"
-        container = "sic-stock-db"
-        db = "stock_service"
-        sql = "CREATE SUBSCRIPTION sub_inventory_from_store CONNECTION 'host=store-db port=5432 dbname=store_service user=rep_user password=rep_password' PUBLICATION pub_inventory_from_store_001 WITH (copy_data = true, create_slot = true, enabled = true);"
-    }
-    @{
-        name = "Sales → Products from HQ"
-        container = "sic-sales-db"
-        db = "sales_service"
-        sql = "CREATE SUBSCRIPTION sub_hq_to_sales CONNECTION 'host=hq-db port=5432 dbname=hq_service user=hq_pub password=hq_password' PUBLICATION pub_product_to_sales WITH (copy_data = true, create_slot = true, enabled = true);"
-    }
+$remainingSubscriptions = @(
     @{
         name = "HQ → Customers from Store"
         container = "sic-hq-db"
@@ -217,13 +305,12 @@ $subscriptions = @(
     }
 )
 
-foreach ($sub in $subscriptions) {
+foreach ($sub in $remainingSubscriptions) {
     Write-Info "Creating: $($sub.name)"
     $result = docker exec -i $sub.container psql -U postgres -d $sub.db -c $sub.sql 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Success "$($sub.name)"
     } else {
-        # Check if it already exists
         if ($result -match "already exists|duplicate" -or $LASTEXITCODE -eq 0) {
             Write-Success "$($sub.name) (already exists)"
         } else {
@@ -235,30 +322,30 @@ foreach ($sub in $subscriptions) {
 }
 
 # ==============================================================================
-# 6. WAIT FOR REPLICATION
+# 12. WAIT FOR ALL REPLICATION TO COMPLETE
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 6: Waiting for replication to complete" -ForegroundColor Cyan
+Write-Host "Step 12: Waiting for all replication to complete" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
-Write-Wait "Waiting 5 seconds for initial sync..."
+Write-Wait "Waiting 5 seconds for final sync..."
 Start-Sleep -Seconds 5
 
 # ==============================================================================
-# 7. VERIFY
+# 13. VERIFY
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 7: Verification" -ForegroundColor Cyan
+Write-Host "Step 13: Verification" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "HQ Data:"
 docker exec -i sic-hq-db psql -U postgres -d hq_service -t -c "SELECT 'Stores: ' || COUNT(*) FROM hq.store UNION ALL SELECT 'Products: ' || COUNT(*) FROM hq.product UNION ALL SELECT 'Associations: ' || COUNT(*) FROM hq.local_product_storage;" 2>&1
 
 Write-Info "`nStore Data:"
-docker exec -i sic-store-db psql -U postgres -d store_service -t -c "SELECT 'Stores: ' || COUNT(*) FROM hq.store UNION ALL SELECT 'Products: ' || COUNT(*) FROM hq.product;" 2>&1
+docker exec -i sic-store-db psql -U postgres -d store_service -t -c "SELECT 'Stores: ' || COUNT(*) FROM hq.store UNION ALL SELECT 'Products: ' || COUNT(*) FROM hq.product UNION ALL SELECT 'Inventory: ' || COUNT(*) FROM retail.inventory;" 2>&1
 
 Write-Info "`nStock Data:"
-docker exec -i sic-stock-db psql -U postgres -d stock_service -t -c "SELECT 'Stores: ' || COUNT(*) FROM hq.store UNION ALL SELECT 'Inventory: ' || COUNT(*) FROM retail.inventory;" 2>&1
+docker exec -i sic-stock-db psql -U postgres -d stock_service -t -c "SELECT 'Stores: ' || COUNT(*) FROM hq.store UNION ALL SELECT 'Products: ' || COUNT(*) FROM hq.product UNION ALL SELECT 'Inventory: ' || COUNT(*) FROM retail.inventory;" 2>&1
 
 Write-Info "`nSubscription Status:"
 Write-Host "`n[Store DB]" -ForegroundColor White

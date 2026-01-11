@@ -26,16 +26,15 @@ package sic.saga.demo.payment.entity;
 import javax.persistence.*;
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
-import java.util.UUID;
 
 @Entity
 @Table(name = "creditcard", schema = "payment")
 public class CreditCard {
 
     @Id
-    @GeneratedValue
-    @Column(name = "creditcard_id", columnDefinition = "UUID")
-    private UUID creditcardId;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "creditcard_id")
+    private Long creditcardId;
 
     @Column(name = "customer_id", columnDefinition = "BIGINT", nullable = false)
     private Long customerId;  // References privacy.customers, but we don't map the full relationship
@@ -52,10 +51,10 @@ public class CreditCard {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
-    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMPTZ(3)")
+    @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private ZonedDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMPTZ(3)")
+    @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMPTZ")
     private ZonedDateTime updatedAt;
 
     // Constructors
@@ -66,11 +65,11 @@ public class CreditCard {
     }
 
     // Getters and Setters
-    public UUID getCreditcardId() {
+    public Long getCreditcardId() {
         return creditcardId;
     }
 
-    public void setCreditcardId(UUID creditcardId) {
+    public void setCreditcardId(Long creditcardId) {
         this.creditcardId = creditcardId;
     }
 

@@ -2,9 +2,9 @@ spring:
   debug: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5434/hq_service?ssl=false
-    username: postgres
-    password: a_passwd234
+    url: jdbc:postgresql://${HQ_DB_HOST:hq-db}:${HQ_DB_PORT:5432}/${HQ_DB_NAME:postgres}?ssl=false
+    username: ${HQ_DB_USER:postgres}
+    password: ${HQ_DB_PASSWORD:hq_password}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -27,11 +27,11 @@ logging:
     root: DEBUG
 
 server:
-  port: 8084
+  port: ${HQ_SERVICE_PORT:8084}
   error:
     include-stacktrace: never
     include-message: always
 
 app:
-  api-key: NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9
-  api-key-header: X-API-KEY
+  api-key: ${APP_API_KEY:NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9}
+  api-key-header: ${APP_API_KEY_HEADER:X-API-KEY}

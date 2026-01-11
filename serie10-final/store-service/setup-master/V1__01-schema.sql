@@ -1,4 +1,6 @@
 --
+-- STORE SERVICE - SCHEMA ONLY (no publications, no subscriptions)
+--
 CREATE SCHEMA IF NOT EXISTS retail;
 CREATE SCHEMA IF NOT EXISTS hq;
 CREATE SCHEMA IF NOT EXISTS shared;
@@ -26,10 +28,8 @@ CREATE TABLE IF NOT EXISTS shared.customers (
   created_at  TIMESTAMPTZ DEFAULT now(),
   updated_at  TIMESTAMPTZ DEFAULT now()
 );
-DROP PUBLICATION IF EXISTS pub_customers_to_hq;
-CREATE PUBLICATION pub_customers_to_hq FOR TABLE shared.customers;
-GRANT SELECT ON shared.customers TO rep_user;
-------------------------------STORE --------------------------------
+
+------------------------------STORE (replica from HQ) --------------------------------
 DROP TABLE IF EXISTS hq.store CASCADE;
 CREATE TABLE IF NOT EXISTS hq.store (
   store_id         BIGINT PRIMARY KEY,
@@ -41,21 +41,10 @@ CREATE TABLE IF NOT EXISTS hq.store (
   created_at       TIMESTAMPTZ DEFAULT now(),
   updated_at       TIMESTAMPTZ DEFAULT now()
 );
-GRANT SELECT ON hq.store TO rep_user;
-DROP SUBSCRIPTION IF EXISTS sub_store_metadata_from_hq;
-CREATE SUBSCRIPTION sub_store_metadata_from_hq
-    CONNECTION 'host=hq-db port=5432 dbname=postgres user=hq_pub password=hq_password'
-    PUBLICATION pub_store_metadata
-    WITH (
-        copy_data = true,
-        create_slot = true,
-        enabled = true
-        );
 
-COMMENT ON TABLE hq.store IS 'Physical store catalog.';
-COMMENT ON COLUMN hq.store.store_id IS 'Human code (e.g. ST-001). This can depend on the implementation.';
+COMMENT ON TABLE hq.store IS 'Physical store catalog (replicated from HQ).';
 
-------------------------------PRODUCTS --------------------------------
+------------------------------PRODUCTS (replica from HQ) --------------------------------
 DROP TABLE IF EXISTS hq.product CASCADE;
 CREATE TABLE IF NOT EXISTS hq.product (
   product_id       BIGINT PRIMARY KEY,
@@ -67,30 +56,20 @@ CREATE TABLE IF NOT EXISTS hq.product (
   created_at       TIMESTAMPTZ DEFAULT now(),
   updated_at       TIMESTAMPTZ DEFAULT now()
 );
-COMMENT ON TABLE hq.product IS 'Products master.';
 
-GRANT SELECT ON hq.product TO rep_user;
-DROP SUBSCRIPTION IF EXISTS sub_products_from_hq;
-CREATE SUBSCRIPTION sub_products_from_hq
-    CONNECTION 'host=hq-db port=5432 dbname=postgres user=hq_pub password=hq_password'
-    PUBLICATION pub_product_to_store
-    WITH (
-        copy_data = true,
-        create_slot = true,
-        enabled = true
-        );
+COMMENT ON TABLE hq.product IS 'Products master (replicated from HQ).';
 
--------------------------------Sales --------------------------------
+-------------------------------SALES --------------------------------
 DROP TABLE IF EXISTS store.sales CASCADE;
 CREATE TABLE IF NOT EXISTS store.sales (
     sale_id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     channel       TEXT NOT NULL,
     currency      TEXT NOT NULL,
     customer_id   BIGINT REFERENCES shared.customers(customer_id),
-    sale_datetime TIMESTAMPTZ(3) NOT NULL,
+    sale_datetime TIMESTAMPTZ NOT NULL,
     sale_number   TEXT NOT NULL,
     status        TEXT NOT NULL,
-    store_id      BIGINT REFERENCES hq.store(store_id),  -- chave interna p/ joins
+    store_id      BIGINT REFERENCES hq.store(store_id),
     total_discount NUMERIC(12,2) NOT NULL CHECK (total_discount >= 0),
     total_gross   NUMERIC(12,2) NOT NULL CHECK (total_gross >= 0),
     total_net     NUMERIC(12,2) NOT NULL CHECK (total_net >= 0),
@@ -98,12 +77,6 @@ CREATE TABLE IF NOT EXISTS store.sales (
     created_at     TIMESTAMPTZ DEFAULT now(),
     updated_at     TIMESTAMPTZ DEFAULT now()
 );
-
-DROP PUBLICATION IF EXISTS pub_sales;
-CREATE PUBLICATION pub_sales FOR TABLE store.sales;
-
-GRANT USAGE ON SCHEMA store TO rep_user;
-GRANT SELECT ON store.sales TO rep_user;
 
 ------------------------------INVENTORY --------------------------------
 DROP TABLE IF EXISTS retail.inventory CASCADE;
@@ -116,13 +89,11 @@ CREATE TABLE IF NOT EXISTS retail.inventory (
     PRIMARY KEY (store_id, product_id)
 );
 
-DROP PUBLICATION IF EXISTS pub_inventory_from_store_001 ;
-CREATE PUBLICATION pub_inventory_from_store_001 FOR TABLE retail.inventory;
-GRANT SELECT ON retail.inventory TO rep_user;
+COMMENT ON TABLE retail.inventory IS 'Current stock per store/product with last update timestamp.';
 
 ----------------------------------------------------------------------
-
-COMMENT ON TABLE retail.inventory IS 'Current stock per store/product with last update timestamp.';
+-- TRIGGERS
+----------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION retail.touch_updated_at()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN 

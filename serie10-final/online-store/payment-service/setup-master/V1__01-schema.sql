@@ -18,8 +18,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
 -- Create schemas
 CREATE SCHEMA IF NOT EXISTS payment;
 CREATE SCHEMA IF NOT EXISTS privacy;
@@ -32,12 +30,12 @@ DROP TABLE IF EXISTS privacy.customers CASCADE;
 CREATE TABLE IF NOT EXISTS privacy.customers (
     customer_id     BIGINT PRIMARY KEY,
     address      TEXT,
-    created_at   TIMESTAMPTZ(3) NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL,
     email        TEXT,
     customer_name TEXT,
     nif          TEXT,
     phone        TEXT,
-    updated_at   TIMESTAMPTZ(3) NOT NULL
+    updated_at   TIMESTAMPTZ NOT NULL
 );
 
 --------------------------------------------------------------------------------
@@ -47,14 +45,14 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
 -- Credit cards linked directly to privacy.customers
 DROP TABLE IF EXISTS payment.creditcard CASCADE;
 CREATE TABLE payment.creditcard (
-    creditcard_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    creditcard_id BIGSERIAL PRIMARY KEY,
     customer_id BIGINT NOT NULL REFERENCES privacy.customers(customer_id),
     cardnumber VARCHAR(19) UNIQUE NOT NULL,
     card_type VARCHAR(50) NOT NULL,  -- VISA, MASTERCARD, AMEX, DISCOVER, OTHER
     plafond NUMERIC(10,2) DEFAULT 1000.00 CHECK (plafond >= 0),
     is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT check_card_type CHECK (card_type IN ('VISA', 'MASTERCARD', 'AMEX', 'DISCOVER', 'OTHER'))
 );
 
@@ -62,7 +60,7 @@ CREATE TABLE payment.creditcard (
 DROP TABLE IF EXISTS payment.payments CASCADE;
 CREATE TABLE payment.payments (
     id BIGSERIAL PRIMARY KEY,
-    creditcard_id UUID NOT NULL REFERENCES payment.creditcard(creditcard_id),
+    creditcard_id BIGINT NOT NULL REFERENCES payment.creditcard(creditcard_id),
     amount NUMERIC(10,2) NOT NULL,
     issuer VARCHAR(256) NOT NULL,
     transaction VARCHAR(256) NOT NULL,

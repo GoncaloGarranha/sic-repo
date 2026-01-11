@@ -2,19 +2,20 @@ spring:
   debug: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5437/payment_db
-    username: postgres
-    password: payment_passwd123
+    url: jdbc:postgresql://${SHARED_DB_HOST:shared-db}:${SHARED_DB_PORT:5432}/${SHARED_DB_NAME:shared_service}
+    username: ${SHARED_DB_USER:postgres}
+    password: ${SHARED_DB_PASSWORD:a_passwd234}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     show-sql: true
     hibernate:
-      ddl-auto: validate  # Changed from 'update' to 'validate' - schema managed by migrations
+      ddl-auto: validate
       format_sql: true
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
-        default_schema: payment  # Payment service uses payment schema
+        default_schema: payment
 
   mvc:
     problemdetails:
@@ -27,9 +28,9 @@ logging:
     root: DEBUG
 
 server:
-  port: 8081
+  port: ${PAYMENT_SERVICE_PORT:8081}
 
 app:
-  api-key: NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9
-  api-key-header: x-API-Key
+  api-key: ${API_KEY:NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9}
+  api-key-header: ${API_KEY_HEADER:X-API-KEY}
 

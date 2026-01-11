@@ -18,7 +18,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+--------------------------------------------------------------------------------
+--- SCHEMA DEFINITION ONLY - No Publications or Subscriptions
+--- This file is managed by Flyway and runs during application startup
+--------------------------------------------------------------------------------
 
 -- Create schemas
 CREATE SCHEMA IF NOT EXISTS privacy;
@@ -26,11 +29,12 @@ CREATE SCHEMA IF NOT EXISTS shared;
 CREATE SCHEMA IF NOT EXISTS hq;
 CREATE SCHEMA IF NOT EXISTS store;
 
+-- Replication role for publications
 DO $$
 BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'store_online_sub') THEN
-CREATE ROLE store_online_sub WITH LOGIN REPLICATION PASSWORD 'store_online_password';
-END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'store_online_sub') THEN
+        CREATE ROLE store_online_sub WITH LOGIN REPLICATION PASSWORD 'store_online_password';
+    END IF;
 END$$;
 
 GRANT USAGE ON SCHEMA shared TO store_online_sub;
@@ -43,13 +47,13 @@ GRANT USAGE ON SCHEMA hq TO store_online_sub;
 DROP TABLE IF EXISTS privacy.customers CASCADE;
 CREATE TABLE IF NOT EXISTS privacy.customers (
     customer_id BIGINT PRIMARY KEY,
-    address      TEXT,           -- visible
-    created_at   TIMESTAMPTZ(3) NOT NULL,
-    email        TEXT,           -- PII (stays local)
-    customer_name TEXT,           -- PII (stays local)
-    nif          TEXT,           -- visible
-    phone        TEXT,           -- PII (stays local)
-    updated_at   TIMESTAMPTZ(3) NOT NULL
+    address      TEXT,
+    created_at   TIMESTAMPTZ NOT NULL,
+    email        TEXT,
+    customer_name TEXT,
+    nif          TEXT,
+    phone        TEXT,
+    updated_at   TIMESTAMPTZ NOT NULL
 );
 
 -- Vertical fragmentation (without name/phone/email)
@@ -58,44 +62,40 @@ CREATE TABLE IF NOT EXISTS shared.customer_profile (
    customer_id BIGINT PRIMARY KEY,
    address     TEXT,
    nif         TEXT,
-   created_at  TIMESTAMPTZ(3) NOT NULL,
-   updated_at  TIMESTAMPTZ(3) NOT NULL
+   created_at  TIMESTAMPTZ NOT NULL,
+   updated_at  TIMESTAMPTZ NOT NULL
 );
 
 DO $$
 BEGIN
-        IF NOT EXISTS (
-            SELECT 1 FROM pg_constraint WHERE conname = 'fk_profile_customer'
-        ) THEN
-ALTER TABLE shared.customer_profile
-    ADD CONSTRAINT fk_profile_customer
-        FOREIGN KEY (customer_id)
-            REFERENCES privacy.customers(customer_id)
-            ON DELETE CASCADE
-            DEFERRABLE INITIALLY DEFERRED;
-END IF;
-    END$$;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_profile_customer'
+    ) THEN
+        ALTER TABLE shared.customer_profile
+            ADD CONSTRAINT fk_profile_customer
+                FOREIGN KEY (customer_id)
+                    REFERENCES privacy.customers(customer_id)
+                    ON DELETE CASCADE
+                    DEFERRABLE INITIALLY DEFERRED;
+    END IF;
+END$$;
 
+-- Trigger to sync customer profile
 CREATE OR REPLACE FUNCTION shared.sync_customer_profile()
     RETURNS TRIGGER AS $$
 BEGIN
-    -- If it's an INSERT operation (new customer)
     IF (TG_OP = 'INSERT') THEN
         INSERT INTO shared.customer_profile (
             customer_id, address, nif, created_at, updated_at
         )
         VALUES (
-                   NEW.customer_id, NEW.address, NEW.nif, NEW.created_at, NEW.updated_at
-               );
+            NEW.customer_id, NEW.address, NEW.nif, NEW.created_at, NEW.updated_at
+        );
         RETURN NEW;
-
-    -- If it's an UPDATE operation (existing customer)
     ELSIF (TG_OP = 'UPDATE') THEN
-        -- We only update if any of the replicated columns has changed
         IF (NEW.address IS DISTINCT FROM OLD.address OR
             NEW.nif IS DISTINCT FROM OLD.nif OR
             NEW.updated_at IS DISTINCT FROM OLD.updated_at) THEN
-
             UPDATE shared.customer_profile SET
                address = NEW.address,
                nif = NEW.nif,
@@ -110,38 +110,27 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_sync_customer_profile ON privacy.customers;
 CREATE TRIGGER trg_sync_customer_profile
     AFTER INSERT OR UPDATE ON privacy.customers
-                        FOR EACH ROW
-                        EXECUTE FUNCTION shared.sync_customer_profile();
-
-DROP PUBLICATION IF EXISTS pub_customers_to_hq;
-CREATE PUBLICATION pub_customers_to_hq FOR TABLE shared.customer_profile;
+    FOR EACH ROW
+    EXECUTE FUNCTION shared.sync_customer_profile();
 
 --------------------------------------------------------------------------------
---- STORE
+--- STORE (Subscriber table - receives data from HQ)
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS hq.store CASCADE;
 CREATE TABLE IF NOT EXISTS hq.store (
     store_id   BIGINT PRIMARY KEY,
     code       TEXT NOT NULL UNIQUE,
     store_name TEXT NOT NULL,
-    city       TEXT,
+    address    TEXT,
     phone      TEXT,
     timezone   TEXT,
-    created_at TIMESTAMPTZ(3) NOT NULL,
-    updated_at TIMESTAMPTZ(3) NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
 );
 
--- Subscription to HQ (commented out - enable when HQ service is available)
--- DROP SUBSCRIPTION IF EXISTS sub_store_online;
--- CREATE SUBSCRIPTION sub_store_online
---     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
---     PUBLICATION pub_store_to_store
---     WITH (copy_data = true, create_slot = true, enabled = true);
-
 --------------------------------------------------------------------------------
---- PRODUCTS AND PRICES (PUBLISHER at HQ, SUBSCRIBER at stores)
+--- PRODUCTS (Subscriber table - receives data from HQ)
 --------------------------------------------------------------------------------
-
 DROP TABLE IF EXISTS hq.product CASCADE;
 CREATE TABLE IF NOT EXISTS hq.product (
     product_id       BIGINT PRIMARY KEY,
@@ -153,17 +142,17 @@ CREATE TABLE IF NOT EXISTS hq.product (
     created_at       TIMESTAMPTZ DEFAULT now(),
     updated_at       TIMESTAMPTZ DEFAULT now()
 );
---------------------------------------------------------------------------------
---- SALES (PUBLISHER at store, SUBSCRIBER at HQ)
---------------------------------------------------------------------------------
 
+--------------------------------------------------------------------------------
+--- ONLINE SALES (Local table - publishes to HQ)
+--------------------------------------------------------------------------------
 DROP TABLE IF EXISTS store.sales CASCADE;
 CREATE TABLE IF NOT EXISTS store.sales (
-    sale_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    channel        TEXT NOT NULL,  -- store, online, etc
+    sale_id        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    channel        TEXT NOT NULL DEFAULT 'online',
     currency       TEXT NOT NULL,
     customer_id    BIGINT REFERENCES privacy.customers(customer_id),
-    sale_datetime  TIMESTAMPTZ(3) NOT NULL,
+    sale_datetime  TIMESTAMPTZ NOT NULL,
     sale_number    TEXT NOT NULL,
     status         TEXT NOT NULL,
     store_id       BIGINT REFERENCES hq.store(store_id),
@@ -171,48 +160,35 @@ CREATE TABLE IF NOT EXISTS store.sales (
     total_gross    NUMERIC(12,2) NOT NULL CHECK (total_gross >= 0),
     total_net      NUMERIC(12,2) NOT NULL CHECK (total_net >= 0),
     total_tax      NUMERIC(12,2) NOT NULL CHECK (total_tax >= 0),
-    -- Payment tracking (references payment service transactions)
-    payment_status         TEXT,         -- PENDING, SUCCESS, FAILED, REFUNDED
-    payment_method         TEXT,         -- card, PayPal, cash, etc
-    payment_transaction_id VARCHAR(256), -- Reference to external payment service
-    created_at     TIMESTAMPTZ(3) NOT NULL,
-    updated_at     TIMESTAMPTZ(3) NOT NULL
+    payment_status         TEXT,
+    payment_method         TEXT,
+    payment_transaction_id VARCHAR(256),
+    created_at     TIMESTAMPTZ NOT NULL,
+    updated_at     TIMESTAMPTZ NOT NULL
 );
 
-DROP PUBLICATION IF EXISTS pub_sales;
-CREATE PUBLICATION pub_sales FOR TABLE store.sales;
-
-GRANT USAGE ON SCHEMA store TO store_online_sub;
-GRANT SELECT ON store.sales TO store_online_sub;
-
 --------------------------------------------------------------------------------
---- SALE_ITEM (PUBLISHER at store, SUBSCRIBER at HQ)
+--- ONLINE SALE ITEMS (Local table - publishes to HQ)
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS store.sale_item CASCADE;
 CREATE TABLE IF NOT EXISTS store.sale_item (
-    sale_item_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sale_item_id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     discount_amount NUMERIC(12,2)  NOT NULL CHECK (discount_amount >= 0),
     line_total      NUMERIC(12,2)  NOT NULL CHECK (line_total >= 0),
-    product_id      UUID           NOT NULL REFERENCES hq.product(product_id),
+    product_id      BIGINT         NOT NULL REFERENCES hq.product(product_id),
     quantity        NUMERIC(12,3)  NOT NULL CHECK (quantity > 0),
-    sale_id         UUID           NOT NULL REFERENCES store.sales(sale_id),
+    sale_id         BIGINT         NOT NULL REFERENCES store.sales(sale_id),
     tax_rate_pct    NUMERIC(5,2)   NOT NULL CHECK (tax_rate_pct >= 0),
     unit_price      NUMERIC(12,2)  NOT NULL CHECK (unit_price >= 0),
-    created_at      TIMESTAMPTZ(3) NOT NULL
+    created_at      TIMESTAMPTZ NOT NULL
 );
 
-DROP PUBLICATION IF EXISTS pub_sale_item;
-CREATE PUBLICATION pub_sale_item FOR TABLE store.sale_item;
-
-GRANT SELECT ON store.sale_item TO store_online_sub;
-
 --------------------------------------------------------------------------------
---- SAGA LOG TABLE (SHARED)
+--- SAGA LOG TABLE
 --------------------------------------------------------------------------------
-
-DROP TABLE IF EXISTS public.sagalog;
+DROP TABLE IF EXISTS public.sagalog CASCADE;
 CREATE TABLE public.sagalog (
-    id char(36) NOT NULL,
+    id BIGINT NOT NULL,
     state int NOT NULL,
     orderinfo varchar(1024) NOT NULL,
     created_at timestamp WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -220,24 +196,32 @@ CREATE TABLE public.sagalog (
 );
 
 --------------------------------------------------------------------------------
---- PERFORMANCE INDEXES ON FOREIGN KEYS
+--- STORE PRICE OVERRIDE (HQ - Price customization by store)
 --------------------------------------------------------------------------------
--- PostgreSQL does NOT automatically create indexes on foreign key columns
--- These indexes dramatically improve JOIN performance and FK constraint checks
+DROP TABLE IF EXISTS hq.store_price_override CASCADE;
+CREATE TABLE IF NOT EXISTS hq.store_price_override (
+    store_id    BIGINT NOT NULL REFERENCES hq.store(store_id),
+    product_id  BIGINT NOT NULL REFERENCES hq.product(product_id),
+    local_price NUMERIC(10,2) NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (store_id, product_id)
+);
 
--- Indexes on store.sales foreign keys and filters
+--------------------------------------------------------------------------------
+--- PERFORMANCE INDEXES
+--------------------------------------------------------------------------------
+-- Indexes on store.sales
 CREATE INDEX idx_sales_customer_id ON store.sales(customer_id);
 CREATE INDEX idx_sales_store_id ON store.sales(store_id);
-CREATE INDEX idx_sales_status ON store.sales(status);  -- Frequently filtered
-CREATE INDEX idx_sales_channel ON store.sales(channel);  -- For online/physical store queries
-CREATE INDEX idx_sales_sale_datetime ON store.sales(sale_datetime);  -- Date range queries
-CREATE INDEX idx_sales_payment_status ON store.sales(payment_status);  -- Payment status filtering
-CREATE INDEX idx_sales_payment_transaction ON store.sales(payment_transaction_id);  -- Link to payment service
+CREATE INDEX idx_sales_status ON store.sales(status);
+CREATE INDEX idx_sales_channel ON store.sales(channel);
+CREATE INDEX idx_sales_sale_datetime ON store.sales(sale_datetime);
+CREATE INDEX idx_sales_payment_status ON store.sales(payment_status);
+CREATE INDEX idx_sales_payment_transaction ON store.sales(payment_transaction_id);
 
--- Indexes on store.sale_item foreign keys
+-- Indexes on store.sale_item
 CREATE INDEX idx_sale_item_sale_id ON store.sale_item(sale_id);
 CREATE INDEX idx_sale_item_product_id ON store.sale_item(product_id);
 
--- Index on hq.store_price_override (composite index on PK already exists)
+-- Index on hq.store_price_override
 CREATE INDEX idx_price_override_product ON hq.store_price_override(product_id);
-

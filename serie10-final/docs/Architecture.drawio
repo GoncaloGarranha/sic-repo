@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" version="29.3.0">
   <diagram name="Page-1" id="YBtcQxiXUiMH0gY0y6Y-">
-    <mxGraphModel dx="1896" dy="797" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#ffffff" math="0" shadow="0">
+    <mxGraphModel dx="1308" dy="550" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -168,6 +168,34 @@
             <mxPoint x="529" y="494" as="sourcePoint" />
             <mxPoint x="579" y="444" as="targetPoint" />
           </mxGeometry>
+        </mxCell>
+        <mxCell id="cRKz55V_tIjUq9fIQrOe-1" edge="1" parent="1" source="zfe9EQpPMe7NZs8UQvXs-8" style="endArrow=none;html=1;rounded=0;dashed=1;exitX=0;exitY=0;exitDx=10;exitDy=0;fillColor=#008a00;strokeColor=#005700;strokeWidth=3;dashPattern=8 8;exitPerimeter=0;endFill=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="220" />
+            </Array>
+            <mxPoint x="689" y="463" as="sourcePoint" />
+            <mxPoint x="640" y="160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cRKz55V_tIjUq9fIQrOe-2" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;dashed=1;fillColor=#008a00;strokeColor=#005700;strokeWidth=3;dashPattern=8 8;endFill=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points" />
+            <mxPoint x="280" y="160" as="sourcePoint" />
+            <mxPoint x="640" y="160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cRKz55V_tIjUq9fIQrOe-3" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;dashed=1;fillColor=#008a00;strokeColor=#005700;strokeWidth=3;dashPattern=8 8;endFill=0;startArrow=classic;startFill=1;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <Array as="points">
+              <mxPoint x="281" y="195" />
+            </Array>
+            <mxPoint x="280" y="230" as="sourcePoint" />
+            <mxPoint x="281" y="160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cRKz55V_tIjUq9fIQrOe-4" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="HTTP Requests" vertex="1">
+          <mxGeometry height="30" width="60" x="434" y="160" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

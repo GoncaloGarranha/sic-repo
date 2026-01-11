@@ -1,14 +1,15 @@
 spring:
   debug: true
   datasource:
-    url: ${STOCK_DB_URL:jdbc:postgresql://localhost:5432/stock_service}
-    username: ${STOCK_DB_USER}
-    password: ${STOCK_DB_PASSWORD}
+    url: jdbc:postgresql://${STOCK_DB_HOST:stock-db}:${STOCK_DB_PORT:5432}/${STOCK_DB_NAME:stock_service}
+    username: ${STOCK_DB_USER:postgres}
+    password: ${STOCK_DB_PASSWORD:a_passwd234}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     properties:
       hibernate:
-        dialect: ${STOCK_DB_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+        dialect: org.hibernate.dialect.PostgreSQLDialect
     show-sql: true
     hibernate:
       format_sql: true
@@ -23,4 +24,4 @@ logging:
     org.hibernate.SQL: DEBUG
     root: DEBUG
 server:
-  port : ${STOCK_SERVICE_PORT:8082}
+  port: ${STOCK_SERVICE_PORT:8082}

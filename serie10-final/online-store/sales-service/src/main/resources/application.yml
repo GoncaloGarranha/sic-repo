@@ -2,14 +2,15 @@ spring:
   debug: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5436/sales_db
-    username: postgres
-    password: sales_passwd123
+    url: jdbc:postgresql://${SHARED_DB_HOST:shared-db}:${SHARED_DB_PORT:5432}/${SHARED_DB_NAME:shared_service}
+    username: ${SHARED_DB_USER:postgres}
+    password: ${SHARED_DB_PASSWORD:a_passwd234}
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     show-sql: true
     hibernate:
-      ddl-auto: validate  # Changed from 'update' to 'validate' - schema managed by migrations
+      ddl-auto: update
       format_sql: true
     properties:
       hibernate:
@@ -27,18 +28,18 @@ logging:
     root: DEBUG
 
 server:
-  port: 8082
+  port: ${SALES_SERVICE_PORT:8085}
 
 # Service Integration Configuration
 services:
   stock:
-    url: ${STOCK_SERVICE_URL:http://localhost:8083}
+    url: ${STOCK_SERVICE_URL:http://stock-service:8082}
     # Stock service endpoints (using SKU)
     inventory-product-path: /stock-service/inventory/product/{sku}
     inventory-store-product-path: /stock-service/inventory/store/{storeCode}/product/{sku}
     inventory-decrease-path: /stock-service/inventory/decrease
   payment:
-    url: ${PAYMENT_SERVICE_URL:http://localhost:8081}
+    url: ${PAYMENT_SERVICE_URL:http://payment-service:8081}
     pay-path: /payment-service/pay
     refund-path: /payment-service/refund
 

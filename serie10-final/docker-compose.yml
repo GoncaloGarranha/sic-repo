@@ -1,120 +1,312 @@
-version: '3.8'
-
 services:
-  # Shared database for sales-service and payment-service
-  shared-db:
+  # ============================================================================
+  # HQ DATABASE (Publisher)
+  # ============================================================================
+  hq-db:
     image: postgres:15
-    container_name: shared_db
+    container_name: sic-hq-db
     restart: always
+    # FORÇA O NÍVEL LOGICAL PARA PUBLICAÇÃO DE PRODUTOS
+    command: ["postgres", "-c", "wal_level=logical"] 
     ports:
-      - "5436:5432"
-    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+      - "5432:5432"
     volumes:
-      - ./payment-service/data:/var/lib/postgresql/data
-      - ./payment-service/my-postgres.conf:/etc/postgresql/postgresql.conf
-      - ./payment-service/setup-master:/docker-entrypoint-initdb.d
+      - hq-data:/var/lib/postgresql/data
+      - ./hq-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./hq-service/setup-master:/docker-entrypoint-initdb.d
     environment:
-      - POSTGRES_PASSWORD=a_passwd234
-      - POSTGRES_DB=shared_service
+      - POSTGRES_PASSWORD=${HQ_DB_PASSWORD}
+      - POSTGRES_DB=${HQ_DB_NAME}
     networks:
-      - saga-network
+      - test-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Stock service database
+  # ============================================================================
+  # STORE DATABASE (Subscriber from HQ / Publisher for Customers)
+  # ============================================================================
+  store-db:
+    image: postgres:15
+    container_name: sic-store-db
+    restart: always
+    # FORÇA O NÍVEL LOGICAL PARA PUBLICAÇÃO DE CLIENTES
+    command: ["postgres", "-c", "wal_level=logical"]
+    ports:
+      - "5433:5432"
+    volumes:
+      - store-data:/var/lib/postgresql/data
+      - ./store-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./store-service/setup-master:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_PASSWORD=${STORE_DB_PASSWORD}
+      - POSTGRES_DB=${STORE_DB_NAME}
+    networks:
+      - test-network
+    depends_on:
+      hq-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================================
+  # STOCK DATABASE (Subscriber)
+  # ============================================================================
   stock-db:
     image: postgres:15
-    container_name: stock_db
+    container_name: sic-stock-db
     restart: always
+    command: ["postgres", "-c", "wal_level=logical"]
     ports:
       - "5438:5432"
-    command: postgres -c config_file=/etc/postgresql/postgresql.conf
     volumes:
-      - ./stock-service/data:/var/lib/postgresql/data
+      - stock-data:/var/lib/postgresql/data
       - ./stock-service/my-postgres.conf:/etc/postgresql/postgresql.conf
       - ./stock-service/setup-master:/docker-entrypoint-initdb.d
     environment:
-      - POSTGRES_PASSWORD=a_passwd234
-      - POSTGRES_DB=stock_service
+      - POSTGRES_PASSWORD=${STOCK_DB_PASSWORD}
+      - POSTGRES_DB=${STOCK_DB_NAME}
     networks:
-      - saga-network
+      - test-network
+    depends_on:
+      - hq-db
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Payment Service
-  payment-service:
-    build:
-      context: ./payment-service
-      dockerfile: Dockerfile
-    container_name: payment_service
+  # ============================================================================
+  # PAYMENT DATABASE
+  # ============================================================================
+  payment-db:
+    image: postgres:15
+    container_name: sic-payment-db
+    restart: always
+    command: ["postgres", "-c", "wal_level=logical"]
     ports:
-      - "8081:8081"
+      - "5436:5432"
+    volumes:
+      - payment-data:/var/lib/postgresql/data
+      - ./online-store/payment-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./online-store/payment-service/setup-master:/docker-entrypoint-initdb.d
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://shared-db:5432/shared_service
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=a_passwd234
-      - SERVER_PORT=8081
-    depends_on:
-      shared-db:
-        condition: service_healthy
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD}
+      - POSTGRES_DB=${PAYMENT_DB_NAME}
     networks:
-      - saga-network
-    restart: on-failure
+      - test-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # Sales Service (Order Service)
-  sales-service:
-    build:
-      context: ./sales-service
-      dockerfile: Dockerfile
-    container_name: sales_service
+  # ============================================================================
+  # SALES DATABASE
+  # ============================================================================
+  sales-db:
+    image: postgres:15
+    container_name: sic-sales-db
+    restart: always
+    command: ["postgres", "-c", "wal_level=logical"]
     ports:
-      - "8082:8082"
+      - "5437:5432"
+    volumes:
+      - sales-data:/var/lib/postgresql/data
+      - ./online-store/sales-service/my-postgres.conf:/etc/postgresql/postgresql.conf
+      - ./online-store/sales-service/setup-master:/docker-entrypoint-initdb.d
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://shared-db:5432/shared_service
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=a_passwd234
-      - SERVER_PORT=8082
-      - STOCK_SERVICE_URL=http://stock-service:8083
-      - PAYMENT_SERVICE_URL=http://payment-service:8081
-      - API_KEY=NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9
-    depends_on:
-      shared-db:
-        condition: service_healthy
-      payment-service:
-        condition: service_started
-      stock-service:
-        condition: service_started
+      - POSTGRES_PASSWORD=${SALES_DB_PASSWORD}
+      - POSTGRES_DB=${SALES_DB_NAME}
     networks:
-      - saga-network
-    restart: on-failure
+      - test-network
+    depends_on:
+      hq-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================================
+  # JAVA SERVICES
+  # ============================================================================
+
+  # HQ Service
+  hq-service:
+    build:
+      context: ./hq-service
+      dockerfile: Dockerfile
+    container_name: sic-hq-service
+    restart: always
+    ports:
+      - "${HQ_SERVICE_PORT}:8084"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${HQ_DB_HOST}:${HQ_DB_PORT}/${HQ_DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${HQ_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${HQ_DB_PASSWORD}
+      - HQ_DB_HOST=${HQ_DB_HOST}
+      - HQ_DB_PORT=${HQ_DB_PORT}
+      - HQ_DB_NAME=${HQ_DB_NAME}
+      - HQ_DB_USER=${HQ_DB_USER}
+      - HQ_DB_PASSWORD=${HQ_DB_PASSWORD}
+      - HQ_SERVICE_PORT=${HQ_SERVICE_PORT}
+      - API_KEY=${API_KEY}
+      - API_KEY_HEADER=${API_KEY_HEADER}
+    networks:
+      - test-network
+    depends_on:
+      hq-db:
+        condition: service_healthy
+
+  # Store Service
+  store-service:
+    build:
+      context: ./store-service
+      dockerfile: Dockerfile
+    container_name: sic-store-service
+    restart: always
+    ports:
+      - "${STORE_SERVICE_PORT}:8083"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${STORE_DB_HOST}:${STORE_DB_PORT}/${STORE_DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${STORE_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${STORE_DB_PASSWORD}
+      - STORE_DB_HOST=${STORE_DB_HOST}
+      - STORE_DB_PORT=${STORE_DB_PORT}
+      - STORE_DB_NAME=${STORE_DB_NAME}
+      - STORE_DB_USER=${STORE_DB_USER}
+      - STORE_DB_PASSWORD=${STORE_DB_PASSWORD}
+      - STORE_SERVICE_PORT=${STORE_SERVICE_PORT}
+      - STOCK_SERVICE_URL=${STOCK_SERVICE_URL}
+      - API_KEY=${API_KEY}
+      - API_KEY_HEADER=${API_KEY_HEADER}
+    networks:
+      - test-network
+    depends_on:
+      store-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   # Stock Service
   stock-service:
     build:
       context: ./stock-service
       dockerfile: Dockerfile
-    container_name: stock_service
+    container_name: sic-stock-service
+    restart: always
     ports:
-      - "8083:8083"
+      - "${STOCK_SERVICE_PORT}:8082"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://stock-db:5432/stock_service
-      - SPRING_DATASOURCE_USERNAME=postgres
-      - SPRING_DATASOURCE_PASSWORD=a_passwd234
-      - SERVER_PORT=8083
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${STOCK_DB_HOST}:${STOCK_DB_PORT}/${STOCK_DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${STOCK_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${STOCK_DB_PASSWORD}
+      - STOCK_DB_HOST=${STOCK_DB_HOST}
+      - STOCK_DB_PORT=${STOCK_DB_PORT}
+      - STOCK_DB_NAME=${STOCK_DB_NAME}
+      - STOCK_DB_USER=${STOCK_DB_USER}
+      - STOCK_DB_PASSWORD=${STOCK_DB_PASSWORD}
+      - STOCK_SERVICE_PORT=${STOCK_SERVICE_PORT}
+      - API_KEY=${API_KEY}
+      - API_KEY_HEADER=${API_KEY_HEADER}
+    networks:
+      - test-network
     depends_on:
       stock-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./online-store/payment-service
+      dockerfile: Dockerfile
+    container_name: sic-payment-service
+    restart: always
+    ports:
+      - "${PAYMENT_SERVICE_PORT}:8081"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${PAYMENT_DB_HOST}:${PAYMENT_DB_PORT}/${PAYMENT_DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${PAYMENT_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${PAYMENT_DB_PASSWORD}
+      - PAYMENT_DB_HOST=${PAYMENT_DB_HOST}
+      - PAYMENT_DB_PORT=${PAYMENT_DB_PORT}
+      - PAYMENT_DB_NAME=${PAYMENT_DB_NAME}
+      - PAYMENT_DB_USER=${PAYMENT_DB_USER}
+      - PAYMENT_DB_PASSWORD=${PAYMENT_DB_PASSWORD}
+      - PAYMENT_SERVICE_PORT=${PAYMENT_SERVICE_PORT}
+      - API_KEY=${API_KEY}
+      - API_KEY_HEADER=${API_KEY_HEADER}
     networks:
-      - saga-network
-    restart: on-failure
+      - test-network
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Sales Service
+  sales-service:
+    build:
+      context: ./online-store/sales-service
+      dockerfile: Dockerfile
+    container_name: sic-sales-service
+    restart: always
+    ports:
+      - "${SALES_SERVICE_PORT}:8085"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${SALES_DB_HOST}:${SALES_DB_PORT}/${SALES_DB_NAME}
+      - SPRING_DATASOURCE_USERNAME=${SALES_DB_USER}
+      - SPRING_DATASOURCE_PASSWORD=${SALES_DB_PASSWORD}
+      - SALES_DB_HOST=${SALES_DB_HOST}
+      - SALES_DB_PORT=${SALES_DB_PORT}
+      - SALES_DB_NAME=${SALES_DB_NAME}
+      - SALES_DB_USER=${SALES_DB_USER}
+      - SALES_DB_PASSWORD=${SALES_DB_PASSWORD}
+      - SALES_SERVICE_PORT=${SALES_SERVICE_PORT}
+      - STOCK_SERVICE_URL=${STOCK_SERVICE_URL}
+      - PAYMENT_SERVICE_URL=${PAYMENT_SERVICE_URL}
+      - API_KEY=${API_KEY}
+      - API_KEY_HEADER=${API_KEY_HEADER}
+    networks:
+      - test-network
+    depends_on:
+      sales-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 networks:
-  saga-network:
+  test-network:
     driver: bridge
 
+volumes:
+  hq-data:
+  store-data:
+  stock-data:
+  payment-data:
+  sales-data:

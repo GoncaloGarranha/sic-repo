@@ -15,6 +15,9 @@ public class Sale {
     @Column(name = "store_id")
     private Long storeId;
 
+    @Column(name = "code")
+    private String storeCode;
+
     @Column(name = "sale_number", nullable = false)
     private String saleNumber;
 
@@ -41,11 +44,12 @@ public class Sale {
 
     protected Sale() {}
 
-    public Sale(Long id, Long storeId, String saleNumber, String channel, String status,
+    public Sale(Long id, Long storeId, String storeCode, String saleNumber, String channel, String status,
                 Instant saleDatetime, BigDecimal totalGross, BigDecimal totalNet,
                 BigDecimal totalTax, BigDecimal totalDiscount) {
         this.id = id;
         this.storeId = storeId;
+        this.storeCode = storeCode;
         this.saleNumber = saleNumber;
         this.channel = channel;
         this.status = status;
@@ -58,6 +62,7 @@ public class Sale {
 
     public Long getId() { return id; }
     public Long getStoreId() { return storeId; }
+    public String getStoreCode() { return storeCode; }
     public String getSaleNumber() { return saleNumber; }
     public String getChannel() { return channel; }
     public String getStatus() { return status; }

@@ -157,7 +157,11 @@ public class HeadQuarterService {
 
     @Transactional(readOnly = true)
     public List<Sale> getSalesByStore(String code) {
-        return saleRepository.findByStoreCode(code);
+        Store store = storeRepository.findByCode(code);
+        if (store == null) {
+            return java.util.Collections.emptyList();
+        }
+        return saleRepository.findByStoreId(store.getId());
     }
 
     @Transactional(readOnly = true)

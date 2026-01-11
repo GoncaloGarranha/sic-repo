@@ -10,6 +10,7 @@ import java.util.List;
 @Repository
 @Transactional(readOnly = true)
 public interface SaleRepository extends JpaRepository<Sale, Long> {
-    List<Sale> findByStoreCode(String code);
+    // Sales replicated from store-service; use storeId, not code
+    List<Sale> findByStoreId(Long storeId);
 }
 

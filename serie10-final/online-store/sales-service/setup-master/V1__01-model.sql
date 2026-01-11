@@ -42,7 +42,7 @@ GRANT USAGE ON SCHEMA hq TO store_online_sub;
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS privacy.customers CASCADE;
 CREATE TABLE IF NOT EXISTS privacy.customers (
-    customer_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id BIGINT PRIMARY KEY,
     address      TEXT,           -- visible
     created_at   TIMESTAMPTZ(3) NOT NULL,
     email        TEXT,           -- PII (stays local)
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
 -- Vertical fragmentation (without name/phone/email)
 DROP TABLE IF EXISTS shared.customer_profile CASCADE;
 CREATE TABLE IF NOT EXISTS shared.customer_profile (
-   customer_id UUID PRIMARY KEY,
+   customer_id BIGINT PRIMARY KEY,
    address     TEXT,
    nif         TEXT,
    created_at  TIMESTAMPTZ(3) NOT NULL,
@@ -121,7 +121,7 @@ CREATE PUBLICATION pub_customers_to_hq FOR TABLE shared.customer_profile;
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS hq.store CASCADE;
 CREATE TABLE IF NOT EXISTS hq.store (
-    store_id   UUID PRIMARY KEY, -- Internal key for FKs
+    store_id   BIGINT PRIMARY KEY,
     code       TEXT NOT NULL UNIQUE,
     store_name TEXT NOT NULL,
     city       TEXT,
@@ -143,39 +143,16 @@ CREATE TABLE IF NOT EXISTS hq.store (
 --------------------------------------------------------------------------------
 
 DROP TABLE IF EXISTS hq.product CASCADE;
-CREATE TABLE hq.product (
-    product_id   UUID PRIMARY KEY,
-    sku          TEXT UNIQUE NOT NULL,
-    product_name TEXT NOT NULL,
-    description  TEXT,
-    global_price NUMERIC(10,2) NOT NULL,
-    is_active    BOOLEAN,
-    created_at   TIMESTAMPTZ,
-    updated_at   TIMESTAMPTZ
+CREATE TABLE IF NOT EXISTS hq.product (
+    product_id       BIGINT PRIMARY KEY,
+    sku              TEXT NOT NULL UNIQUE,
+    product_name     TEXT NOT NULL,
+    description      TEXT,
+    global_price     NUMERIC(10,2) NOT NULL,
+    is_active        BOOLEAN DEFAULT TRUE,
+    created_at       TIMESTAMPTZ DEFAULT now(),
+    updated_at       TIMESTAMPTZ DEFAULT now()
 );
-
-DROP TABLE IF EXISTS hq.store_price_override;
-CREATE TABLE hq.store_price_override (
-     product_id  UUID NOT NULL REFERENCES hq.product(product_id),
-     store_id    UUID NOT NULL, -- The Store ID to which the override applies
-     local_price NUMERIC(10,2) NOT NULL,
-     updated_at  TIMESTAMPTZ NOT NULL,
-     PRIMARY KEY (store_id, product_id)
-);
-
--- Subscriptions to HQ (commented out - enable when HQ service is available)
--- DROP SUBSCRIPTION IF EXISTS sub_product;
--- CREATE SUBSCRIPTION sub_product
---     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
---     PUBLICATION pub_product_to_store
---     WITH (copy_data = true, create_slot = true, enabled = true);
-
--- DROP SUBSCRIPTION IF EXISTS sub_price_override;
--- CREATE SUBSCRIPTION sub_price_override
---     CONNECTION 'host=sic-sales-multi-pg-hq-1 port=5432 dbname=postgres user=hq_pub password=hq_password'
---     PUBLICATION pub_price_override_to_store
---     WITH (copy_data = true, create_slot = true, enabled = true);
-
 --------------------------------------------------------------------------------
 --- SALES (PUBLISHER at store, SUBSCRIBER at HQ)
 --------------------------------------------------------------------------------
@@ -185,11 +162,11 @@ CREATE TABLE IF NOT EXISTS store.sales (
     sale_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     channel        TEXT NOT NULL,  -- store, online, etc
     currency       TEXT NOT NULL,
-    customer_id    UUID REFERENCES privacy.customers(customer_id),  -- allowed, without PII
+    customer_id    BIGINT REFERENCES privacy.customers(customer_id),
     sale_datetime  TIMESTAMPTZ(3) NOT NULL,
     sale_number    TEXT NOT NULL,
     status         TEXT NOT NULL,
-    store_id       UUID REFERENCES hq.store(store_id),  -- internal key for joins
+    store_id       BIGINT REFERENCES hq.store(store_id),
     total_discount NUMERIC(12,2) NOT NULL CHECK (total_discount >= 0),
     total_gross    NUMERIC(12,2) NOT NULL CHECK (total_gross >= 0),
     total_net      NUMERIC(12,2) NOT NULL CHECK (total_net >= 0),

@@ -25,7 +25,6 @@ package sic.saga.demo.order.entity;
 
 import javax.persistence.*;
 import java.time.ZonedDateTime;
-import java.util.UUID;
 
 /**
  * Store entity - maps to hq.store table

@@ -30,7 +30,7 @@ CREATE SCHEMA IF NOT EXISTS privacy;
 --------------------------------------------------------------------------------
 DROP TABLE IF EXISTS privacy.customers CASCADE;
 CREATE TABLE IF NOT EXISTS privacy.customers (
-    customer_id UUID PRIMARY KEY,
+    customer_id     BIGINT PRIMARY KEY,
     address      TEXT,
     created_at   TIMESTAMPTZ(3) NOT NULL,
     email        TEXT,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS privacy.customers (
 DROP TABLE IF EXISTS payment.creditcard CASCADE;
 CREATE TABLE payment.creditcard (
     creditcard_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    customer_id UUID NOT NULL REFERENCES privacy.customers(customer_id),
+    customer_id BIGINT NOT NULL REFERENCES privacy.customers(customer_id),
     cardnumber VARCHAR(19) UNIQUE NOT NULL,
     card_type VARCHAR(50) NOT NULL,  -- VISA, MASTERCARD, AMEX, DISCOVER, OTHER
     plafond NUMERIC(10,2) DEFAULT 1000.00 CHECK (plafond >= 0),

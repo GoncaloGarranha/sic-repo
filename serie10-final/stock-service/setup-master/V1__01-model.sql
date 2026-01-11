@@ -5,8 +5,6 @@
 CREATE SCHEMA IF NOT EXISTS hq;
 CREATE SCHEMA IF NOT EXISTS retail;
 
-BEGIN;
-
 DO $$
     BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stock_user') THEN
@@ -84,20 +82,7 @@ CREATE SUBSCRIPTION sub_inventory_from_store_001
         );
 GRANT SELECT ON retail.inventory TO stock_user;
 
------------------------------------------------- Stock Movements --------------------------------------------
-CREATE TABLE IF NOT EXISTS retail.stock_movements (
-  movement_id      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  store_id         BIGINT  NOT NULL REFERENCES hq.store(store_id),
-  product_id       BIGINT  NOT NULL REFERENCES hq.product(product_id),
-  qty_delta        NUMERIC(12,3) NOT NULL,  -- 
-  reason           TEXT    NOT NULL,        -- e.g., SALE, RECEIPT, RETURN, ADJUSTMENT
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_stock_movements_lookup
-  ON retail.stock_movements(store_id, product_id, created_at);
-
--- Triggers: updated_at maintenance 
+----------------------------------------------------- Triggers and Views --------------------------------------------
 
 CREATE OR REPLACE FUNCTION retail.touch_updated_at()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -106,19 +91,14 @@ BEGIN
   RETURN NEW;
 END $$;
 
-DROP TRIGGER IF EXISTS trg_touch_stores ON retail.stores;
+DROP TRIGGER IF EXISTS trg_touch_stores ON hq.store;
 CREATE TRIGGER trg_touch_stores
-BEFORE UPDATE ON retail.stores
+BEFORE UPDATE ON hq.store
 FOR EACH ROW EXECUTE FUNCTION retail.touch_updated_at();
 
-DROP TRIGGER IF EXISTS trg_touch_products ON retail.products;
+DROP TRIGGER IF EXISTS trg_touch_products ON hq.product;
 CREATE TRIGGER trg_touch_products
-BEFORE UPDATE ON retail.products
-FOR EACH ROW EXECUTE FUNCTION retail.touch_updated_at();
-
-DROP TRIGGER IF EXISTS trg_touch_movements ON retail.stock_movements;
-CREATE TRIGGER trg_touch_movements
-BEFORE UPDATE ON retail.stock_movements
+BEFORE UPDATE ON hq.product
 FOR EACH ROW EXECUTE FUNCTION retail.touch_updated_at();
 
 DROP TRIGGER IF EXISTS trg_touch_inventory ON retail.inventory;
@@ -133,6 +113,3 @@ FOR EACH ROW EXECUTE FUNCTION retail.touch_updated_at();
 CREATE OR REPLACE VIEW retail.v_stock AS
 SELECT i.store_id, i.product_id, i.qty_on_hand, i.safety_stock, i.updated_at
 FROM retail.inventory i;
-
-
-COMMIT

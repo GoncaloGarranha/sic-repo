@@ -37,8 +37,8 @@ public class CreditCard {
     @Column(name = "creditcard_id", columnDefinition = "UUID")
     private UUID creditcardId;
 
-    @Column(name = "customer_id", columnDefinition = "UUID", nullable = false)
-    private UUID customerId;  // References privacy.customers, but we don't map the full relationship
+    @Column(name = "customer_id", columnDefinition = "BIGINT", nullable = false)
+    private Long customerId;  // References privacy.customers, but we don't map the full relationship
 
     @Column(name = "cardnumber", length = 19, unique = true, nullable = false)
     private String cardNumber;
@@ -74,11 +74,11 @@ public class CreditCard {
         this.creditcardId = creditcardId;
     }
 
-    public UUID getCustomerId() {
+    public Long getCustomerId() {
         return customerId;
     }
 
-    public void setCustomerId(UUID customerId) {
+    public void setCustomerId(Long customerId) {
         this.customerId = customerId;
     }
 

@@ -202,17 +202,4 @@ public class HeadQuarterController {
                 .map(PaymentMapper::toDTO)
                 .collect(Collectors.toList());
     }
-
-    // ----------------- Stock -----------------
-    /*@Operation(summary = "Get stock quantity of a product in a store.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Stock retrieved successfully",
-                    content = @Content(schema = @Schema(implementation = StockDTO.class))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
-    })
-    @GetMapping("/stock/{storeId}/{productId}")
-    public InventoryDTO getStock(@PathVariable Long storeId,
-                             @PathVariable Long productId) {
-        return InventoryMapper.toDTO(hqService.getStock(storeId, productId));
-    }*/
 }

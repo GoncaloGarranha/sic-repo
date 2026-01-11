@@ -52,10 +52,31 @@ foreach ($db in $databases) {
 }
 
 # ==============================================================================
-# 2. CREATE TABLES (V1 migrations)
+# 2. CLEANUP SUBSCRIPTIONS (avoid conflicts with DROP TABLE)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 2: Creating tables (V1)" -ForegroundColor Cyan
+Write-Host "Step 2: Cleanup subscriptions" -ForegroundColor Cyan
+Write-Host "================================================" -ForegroundColor Cyan
+
+$subscriptionsToClean = @(
+    @{ container = "sic-hq-db"; db = "hq_service"; subname = "sub_sales_from_online" }
+    @{ container = "sic-hq-db"; db = "hq_service"; subname = "sub_sales_from_store" }
+)
+
+foreach ($sub in $subscriptionsToClean) {
+    Write-Info "Dropping subscription $($sub.subname) from $($sub.container)..."
+    $dropSql = "DROP SUBSCRIPTION IF EXISTS $($sub.subname) CASCADE;"
+    docker exec -i $sub.container psql -U postgres -d $sub.db -c $dropSql 2>&1 | Out-Null
+}
+
+Write-Wait "Waiting 2 seconds for subscriptions to drop..."
+Start-Sleep -Seconds 2
+
+# ==============================================================================
+# 3. CREATE TABLES (V1 migrations)
+# ==============================================================================
+Write-Host "`n================================================" -ForegroundColor Cyan
+Write-Host "Step 3: Creating tables (V1)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 $migrations = @(
@@ -83,10 +104,10 @@ foreach ($mig in $migrations) {
 }
 
 # ==============================================================================
-# 3. CREATE PUBLICATIONS (V2 migrations)
+# 4. CREATE PUBLICATIONS (V2 migrations)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 3: Creating publications (V2)" -ForegroundColor Cyan
+Write-Host "Step 4: Creating publications (V2)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 $publications = @(
@@ -110,10 +131,10 @@ foreach ($pub in $publications) {
 }
 
 # ==============================================================================
-# 4. POPULATE HQ DATA (V3 migrations - FIRST!)
+# 5. POPULATE HQ DATA (V3 migrations - FIRST!)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 4: Populating HQ data (V3)" -ForegroundColor Cyan
+Write-Host "Step 5: Populating HQ data (V3)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "Populating HQ data (stores, products, associations)..."
@@ -130,10 +151,10 @@ if (Test-Path $hqFile) {
 }
 
 # ==============================================================================
-# 5. CREATE HQ SUBSCRIPTIONS (Store and Stock must receive stores/products first!)
+# 6. CREATE HQ SUBSCRIPTIONS (Store and Stock must receive stores/products first!)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 5: Creating HQ subscriptions (for Store & Stock)" -ForegroundColor Cyan
+Write-Host "Step 6: Creating HQ subscriptions (for Store & Stock)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 $hqSubscriptions = @(
@@ -186,20 +207,20 @@ foreach ($sub in $hqSubscriptions) {
 }
 
 # ==============================================================================
-# 6. WAIT FOR HQ REPLICATION TO COMPLETE
+# 7. WAIT FOR HQ REPLICATION TO COMPLETE
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 6: Waiting for HQ replication to sync stores/products" -ForegroundColor Cyan
+Write-Host "Step 7: Waiting for HQ replication to sync stores/products" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Wait "Waiting 5 seconds for stores/products to replicate..."
 Start-Sleep -Seconds 5
 
 # ==============================================================================
-# 7. POPULATE STORE DATA (NOW IT HAS stores/products from HQ!)
+# 8. POPULATE STORE DATA (NOW IT HAS stores/products from HQ!)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 7: Populating Store data (V3)" -ForegroundColor Cyan
+Write-Host "Step 8: Populating Store data (V3)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "Populating Store data..."
@@ -216,10 +237,10 @@ if (Test-Path $storeFile) {
 }
 
 # ==============================================================================
-# 8. CREATE STORE→STOCK INVENTORY SUBSCRIPTION (NOW Store HAS inventory!)
+# 9. CREATE STORE→STOCK INVENTORY SUBSCRIPTION (NOW Store HAS inventory!)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 8: Creating Store→Stock inventory subscription" -ForegroundColor Cyan
+Write-Host "Step 9: Creating Store→Stock inventory subscription" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 $storeStockSubscription = @{
@@ -243,20 +264,20 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 # ==============================================================================
-# 9. WAIT FOR STORE→STOCK REPLICATION TO COMPLETE
+# 10. WAIT FOR STORE→STOCK REPLICATION TO COMPLETE
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 9: Waiting for inventory replication to sync" -ForegroundColor Cyan
+Write-Host "Step 10: Waiting for inventory replication to sync" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Wait "Waiting 5 seconds for inventory to replicate..."
 Start-Sleep -Seconds 5
 
 # ==============================================================================
-# 10. POPULATE REMAINING DATA (Sales, Payment)
+# 11. POPULATE REMAINING DATA (Sales, Payment)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 10: Populating remaining data (V3)" -ForegroundColor Cyan
+Write-Host "Step 11: Populating remaining data (V3)" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "Populating Sales data..."
@@ -284,10 +305,10 @@ if (Test-Path $paymentFile) {
 }
 
 # ==============================================================================
-# 11. CREATE REMAINING SUBSCRIPTIONS (HQ ← Store/Online)
+# 12. CREATE REMAINING SUBSCRIPTIONS (HQ ← Store/Online)
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 11: Creating remaining subscriptions" -ForegroundColor Cyan
+Write-Host "Step 12: Creating remaining subscriptions" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 $remainingSubscriptions = @(
@@ -296,6 +317,12 @@ $remainingSubscriptions = @(
         container = "sic-hq-db"
         db = "hq_service"
         sql = "CREATE SUBSCRIPTION sub_customers_from_stores CONNECTION 'host=store-db port=5432 dbname=store_service user=rep_user password=rep_password' PUBLICATION pub_customers_to_hq WITH (copy_data = true, create_slot = true, enabled = true);"
+    }
+    @{
+        name = "HQ → Sales from Store"
+        container = "sic-hq-db"
+        db = "hq_service"
+        sql = "CREATE SUBSCRIPTION sub_sales_from_store CONNECTION 'host=store-db port=5432 dbname=store_service user=rep_user password=rep_password' PUBLICATION pub_sales_to_hq WITH (copy_data = true, create_slot = true, enabled = true);"
     }
     @{
         name = "HQ → Sales from Online"
@@ -322,20 +349,20 @@ foreach ($sub in $remainingSubscriptions) {
 }
 
 # ==============================================================================
-# 12. WAIT FOR ALL REPLICATION TO COMPLETE
+# 13. WAIT FOR ALL REPLICATION TO COMPLETE
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 12: Waiting for all replication to complete" -ForegroundColor Cyan
+Write-Host "Step 13: Waiting for all replication to complete" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Wait "Waiting 5 seconds for final sync..."
 Start-Sleep -Seconds 5
 
 # ==============================================================================
-# 13. VERIFY
+# 14. VERIFY
 # ==============================================================================
 Write-Host "`n================================================" -ForegroundColor Cyan
-Write-Host "Step 13: Verification" -ForegroundColor Cyan
+Write-Host "Step 14: Verification" -ForegroundColor Cyan
 Write-Host "================================================" -ForegroundColor Cyan
 
 Write-Info "HQ Data:"

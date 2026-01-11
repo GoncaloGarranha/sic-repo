@@ -51,8 +51,6 @@ public class HeadQuarterService {
     private final LocalProductStorageRepository storageRepository;
     private final CustomerProfileRepository customerRepository;
     private final SaleRepository saleRepository;
-    private final SaleItemRepository saleItemRepository;
-    private final PaymentRepository paymentRepository;
 
     @Autowired
     public HeadQuarterService(
@@ -61,17 +59,13 @@ public class HeadQuarterService {
             StorePriceOverrideRepository priceOverrideRepository,
             LocalProductStorageRepository storageRepository,
             CustomerProfileRepository customerRepository,
-            SaleRepository saleRepository,
-            SaleItemRepository saleItemRepository,
-            PaymentRepository paymentRepository) {
+            SaleRepository saleRepository) {
         this.productRepository = productRepository;
         this.storeRepository = storeRepository;
         this.priceOverrideRepository = priceOverrideRepository;
         this.storageRepository = storageRepository;
         this.customerRepository = customerRepository;
         this.saleRepository = saleRepository;
-        this.saleItemRepository = saleItemRepository;
-        this.paymentRepository = paymentRepository;
     }
 
     /**
@@ -156,27 +150,8 @@ public class HeadQuarterService {
     }
 
     @Transactional(readOnly = true)
-    public List<Sale> getSalesByStore(String code) {
-        Store store = storeRepository.findByCode(code);
-        if (store == null) {
-            return java.util.Collections.emptyList();
-        }
-        return saleRepository.findByStoreId(store.getId());
+    public List<Sale> getSalesByStore(Long Id) {
+        return saleRepository.findByStoreId(Id);
     }
-
-    @Transactional(readOnly = true)
-    public List<SaleItem> getSaleItemsBySale(Long saleId) {
-        return saleItemRepository.findBySaleId(saleId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<Payment> getPaymentsBySale(Long saleId) {
-        return paymentRepository.findBySaleId(saleId);
-    }
-
-    /*@Transactional(readOnly = true)
-    public BigDecimal getStock(Long storeId, Long productId) {
-        return i.getStockAtStore(storeId, productId);
-    }*/
 
 }

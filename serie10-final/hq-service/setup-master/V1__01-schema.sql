@@ -16,17 +16,22 @@ CREATE SCHEMA IF NOT EXISTS retail;
 CREATE SCHEMA IF NOT EXISTS catalog;
 CREATE SCHEMA IF NOT EXISTS online;
 
--- 2. REPLICATION USER
+-- 2. REPLICATION USERS
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hq_pub') THEN
         CREATE ROLE hq_pub WITH LOGIN REPLICATION PASSWORD 'hq_password';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rep_user') THEN
+        CREATE ROLE rep_user WITH LOGIN REPLICATION PASSWORD 'rep_password';
     END IF;
 END $$;
 
 GRANT USAGE ON SCHEMA hq TO hq_pub;
 GRANT USAGE ON SCHEMA shared TO hq_pub;
 GRANT USAGE ON SCHEMA store TO hq_pub;
+GRANT USAGE ON SCHEMA shared TO rep_user;
+GRANT USAGE ON SCHEMA store TO rep_user;
 
 --------------------------------------------------------------------------------
 --- MASTER TABLES (HQ is PUBLISHER)

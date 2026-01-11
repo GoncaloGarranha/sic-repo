@@ -159,47 +159,11 @@ public class HeadQuarterController {
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = SaleDTO.class)))),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
-    @GetMapping("/stores/{code}/sales")
-    public List<SaleDTO> getSalesByStore(@PathVariable String code) {
-        return hqService.getSalesByStore(code)
+    @GetMapping("/stores/{Id}/sales")
+    public List<SaleDTO> getSalesByStore(@PathVariable Long Id) {
+        return hqService.getSalesByStore(Id)
                 .stream()
                 .map(SaleMapper::toDTO)
-                .collect(Collectors.toList());
-    }
-
-    /** Fetches sale items by sale ID.
-     * @param saleId The ID of the sale.
-     * @return A list of SaleItemDTO representing the items of the specified sale.
-     */
-    @Operation(summary = "Get sale items by sale ID.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Sale items retrieved successfully",
-                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = SaleItemDTO.class)))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
-    })
-    @GetMapping("/sales/{saleId}/items")
-    public List<SaleItemDTO> getSaleItemsBySale(@PathVariable Long saleId) {
-        return hqService.getSaleItemsBySale(saleId)
-                .stream()
-                .map(SaleItemMapper::toDTO)
-                .collect(Collectors.toList());
-    }
-
-    /** Fetches payments by sale ID.
-     * @param saleId The ID of the sale.
-     * @return A list of PaymentDTO representing the payments of the specified sale.
-     */
-    @Operation(summary = "Get payments by sale ID.")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Payments retrieved successfully",
-                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = PaymentDTO.class)))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
-    })
-    @GetMapping("/sales/{saleId}/payments")
-    public List<PaymentDTO> getPaymentsBySale(@PathVariable Long saleId) {
-        return hqService.getPaymentsBySale(saleId)
-                .stream()
-                .map(PaymentMapper::toDTO)
                 .collect(Collectors.toList());
     }
 }

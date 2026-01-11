@@ -6,7 +6,6 @@ import java.time.Instant;
 public class SaleDTO {
 
     private Long storeId;
-    private String storeCode;
     private String saleNumber;
     private String channel;
     private String status;
@@ -16,11 +15,10 @@ public class SaleDTO {
     private BigDecimal totalTax;
     private BigDecimal totalDiscount;
 
-    public SaleDTO(Long storeId, String storeCode, String saleNumber, String channel, String status,
+    public SaleDTO(Long storeId, String saleNumber, String channel, String status,
                    Instant saleDatetime, BigDecimal totalGross, BigDecimal totalNet,
                    BigDecimal totalTax, BigDecimal totalDiscount) {
         this.storeId = storeId;
-        this.storeCode = storeCode;
         this.saleNumber = saleNumber;
         this.channel = channel;
         this.status = status;
@@ -33,10 +31,6 @@ public class SaleDTO {
 
     public Long getStoreId() {
         return storeId;
-    }
-
-    public String getStoreCode() {
-        return storeCode;
     }
 
     public String getSaleNumber() {

@@ -26,6 +26,9 @@ CREATE PUBLICATION pub_inventory_from_store_001
     WITH (publish = 'insert, update');
 
 -- Grant replication permissions
+GRANT USAGE ON SCHEMA shared TO rep_user;
+GRANT USAGE ON SCHEMA store TO rep_user;
+GRANT USAGE ON SCHEMA retail TO rep_user;
 GRANT SELECT ON shared.customers TO rep_user;
 GRANT SELECT ON store.sales TO rep_user;
 GRANT SELECT ON retail.inventory TO rep_user;

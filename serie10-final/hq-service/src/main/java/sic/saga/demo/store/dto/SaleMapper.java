@@ -7,7 +7,6 @@ public class SaleMapper {
     public static SaleDTO toDTO(Sale sale) {
         return new SaleDTO(
                 sale.getStoreId(),
-                sale.getStoreCode(),
                 sale.getSaleNumber(),
                 sale.getChannel(),
                 sale.getStatus(),

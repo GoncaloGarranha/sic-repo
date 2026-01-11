@@ -87,17 +87,10 @@
           }
         },
         {
-          "name": "Get Sales by Store Code",
+          "name": "Get Sales by Store Id",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/stores/{{store_code}}/sales", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{store_code}}", "sales"] }
-          }
-        },
-        {
-          "name": "Get Sale Items",
-          "request": {
-            "method": "GET",
-            "url": { "raw": "{{baseUrl}}/hq/sales/1/items", "host": ["{{baseUrl}}"], "path": ["hq", "sales", "1", "items"] }
+            "url": { "raw": "{{baseUrl}}/hq/stores/{{store_id}}/sales", "host": ["{{baseUrl}}"], "path": ["hq", "stores", "{{store_id}}", "sales"] }
           }
         }
       ]
@@ -185,6 +178,7 @@
     { "key": "apiKey", "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9", "type": "string" },
     { "key": "sku", "value": "P0001" },
     { "key": "product_id", "value": "1" },
-    { "key": "store_code", "value": "ST-001" }
+    { "key": "store_code", "value": "ST-001" },
+    { "key": "store_id", "value": "1" }
   ]
 }

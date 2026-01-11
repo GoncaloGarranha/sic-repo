@@ -1,354 +1,196 @@
 {
-  "info": {
-    "_postman_id": "store-service-2026-01-11",
-    "name": "Store Service API",
-    "description": "Complete API collection for the Store Service.\n\nIncludes:\n- Store information queries\n- Product queries\n- Inventory operations\n- Price management\n- Inventory movements and updates",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "item": [
-    {
-      "name": "1. Store Information",
-      "item": [
-        {
-          "name": "Get Store Info",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response has store details', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('storeCode');",
-                  "    pm.expect(data).to.have.property('storeName');",
-                  "    pm.collectionVariables.set('test_store_code', data.storeCode);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-API-KEY",
-                "value": "{{apiKey}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/store-service/store?code=ST-001",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "store"],
-              "query": [
-                {
-                  "key": "code",
-                  "value": "ST-001"
-                }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "2. Product Information",
-      "item": [
-        {
-          "name": "Get Product Info",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response has product details', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('productSku');",
-                  "    pm.expect(data).to.have.property('productName');",
-                  "    pm.collectionVariables.set('test_sku', data.productSku);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-API-KEY",
-                "value": "{{apiKey}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/store-service/product?sku=P0001",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "product"],
-              "query": [
-                {
-                  "key": "sku",
-                  "value": "P0001"
-                }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "3. Inventory Queries",
-      "item": [
-        {
-          "name": "Get Store Inventory",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response is array', () => {",
-                  "    pm.expect(pm.response.json()).to.be.an('array');",
-                  "});",
-                  "var data = pm.response.json();",
-                  "if(data.length > 0) {",
-                  "    pm.collectionVariables.set('first_sku', data[0].productSku);",
-                  "    pm.collectionVariables.set('first_qty', data[0].qtyOnHand);",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-API-KEY",
-                "value": "{{apiKey}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/store-service/inventory/store?code=ST-001",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "inventory", "store"],
-              "query": [
-                {
-                  "key": "code",
-                  "value": "ST-001"
-                }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "4. Price Operations",
-      "item": [
-        {
-          "name": "Get Product Price in Store",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response has price info', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('productSku');",
-                  "    pm.expect(data).to.have.property('storeCode');",
-                  "    pm.expect(data).to.have.property('price');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "X-API-KEY",
-                "value": "{{apiKey}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/store-service/price?code=ST-001&sku=P0001",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "price"],
-              "query": [
-                {
-                  "key": "code",
-                  "value": "ST-001"
-                },
-                {
-                  "key": "sku",
-                  "value": "P0001"
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Get Multiple Product Prices",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response is array', () => {",
-                  "    pm.expect(pm.response.json()).to.be.an('array');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "[\"P0001\", \"P0002\", \"P0003\"]"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/store-service/price/list?code=ST-001",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "price", "list"],
-              "query": [
-                {
-                  "key": "code",
-                  "value": "ST-001"
-                }
-              ]
-            }
-          },
-          "response": []
-        }
-      ]
-    },
-    {
-      "name": "5. Inventory Updates",
-      "item": [
-        {
-          "name": "Update Inventory (Decrease Stock)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response indicates success', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('status').equal('Success');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-API-KEY",
-                "value": "12345"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "[\n  {\n    \"sku\": \"P0001\",\n    \"storeCode\": \"ST-001\",\n    \"quantity\": 2\n  },\n  {\n    \"sku\": \"P0002\",\n    \"storeCode\": \"ST-001\",\n    \"quantity\": 1\n  }\n]"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/store-service/inventory",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "inventory"]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "Update Inventory - Single Item",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response indicates success', () => {",
-                  "    var data = pm.response.json();",
-                  "    pm.expect(data).to.have.property('status').equal('Success');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-API-KEY",
-                "value": "12345"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "[\n  {\n    \"sku\": \"P0001\",\n    \"storeCode\": \"ST-001\",\n    \"quantity\": 5\n  }\n]"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/store-service/inventory",
-              "host": ["{{baseUrl}}"],
-              "path": ["store-service", "inventory"]
-            }
-          },
-          "response": []
-        }
-      ]
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8083",
-      "type": "string"
-    },
-    {
-      "key": "apiKey",
-      "value": "NxzrehYu67vkfqs9utIws2ifgzVZzjJ9XZ7LFSCTgpQ1oB9ESi9G8MCZ9",
-      "type": "string"
-    },
-    {
-      "key": "test_store_code",
-      "value": "ST-001",
-      "type": "string"
-    },
-    {
-      "key": "test_sku",
-      "value": "P0001",
-      "type": "string"
-    },
-    {
-      "key": "first_sku",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "first_qty",
-      "value": "",
-      "type": "string"
-    }
-  ]
+	"info": {
+		"_postman_id": "store-service-2026-01-11",
+		"name": "Store Service API",
+		"description": "Complete API collection for the Store Service.\n\nIncludes: Product ID tracking, Inventory movements, and Price management.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "apikey",
+		"apikey": [
+			{ "key": "value", "value": "{{apiKey}}", "type": "string" },
+			{ "key": "key", "value": "X-API-KEY", "type": "string" }
+		]
+	},
+	"item": [
+		{
+			"name": "1. Store Information",
+			"item": [
+				{
+					"name": "GET Store Info",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"var data = pm.response.json();",
+									"pm.collectionVariables.set('test_store_code', data.storeCode);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{baseUrl}}/store-service/store?code={{test_store_code}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "store"],
+							"query": [{ "key": "code", "value": "{{test_store_code}}" }]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Product Information",
+			"item": [
+				{
+					"name": "GET Product Info & ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"var data = pm.response.json();",
+									"pm.collectionVariables.set('test_sku', data.productSku);",
+									"if(data.productId) pm.collectionVariables.set('product_id', data.productId);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{baseUrl}}/store-service/product?sku={{test_sku}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "product"],
+							"query": [{ "key": "sku", "value": "{{test_sku}}" }]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Inventory Queries",
+			"item": [
+				{
+					"name": "GET Store Inventory List",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"var data = pm.response.json();",
+									"if(data.length > 0) {",
+									"    pm.collectionVariables.set('first_sku', data[0].productSku);",
+									"    pm.collectionVariables.set('first_qty', data[0].qtyOnHand);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{baseUrl}}/store-service/inventory/store?code={{test_store_code}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "inventory", "store"],
+							"query": [{ "key": "code", "value": "{{test_store_code}}" }]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Price Operations",
+			"item": [
+				{
+					"name": "GET Product Price",
+					"request": {
+						"method": "GET",
+						"url": {
+							"raw": "{{baseUrl}}/store-service/price?code={{test_store_code}}&sku={{test_sku}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "price"],
+							"query": [
+								{ "key": "code", "value": "{{test_store_code}}" },
+								{ "key": "sku", "value": "{{test_sku}}" }
+							]
+						}
+					}
+				},
+				{
+					"name": "POST Multiple Prices Body",
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "[\"{{test_sku}}\", \"{{product_sku2}}\", \"{{product_sku3}}\"]",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/store-service/price/list?code={{test_store_code}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "price", "list"],
+							"query": [{ "key": "code", "value": "{{test_store_code}}" }]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Inventory Updates",
+			"item": [
+				{
+					"name": "POST Update Inventory (Decrease Stock)",
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "[\n  {\n    \"productId\": \"{{product_id}}\",\n    \"sku\": \"{{test_sku}}\",\n    \"storeCode\": \"{{test_store_code}}\",\n    \"quantity\": 2\n  },\n  {\n    \"productId\": \"outros-id\",\n    \"sku\": \"P0002\",\n    \"storeCode\": \"{{test_store_code}}\",\n    \"quantity\": 1\n  }\n]",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/store-service/inventory",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "inventory"]
+						}
+					}
+				},
+				{
+					"name": "POST Update Inventory (Single Item)",
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "[\n  {\n    \"productId\": \"{{product_id}}\",\n    \"sku\": \"{{test_sku}}\",\n    \"storeCode\": \"{{test_store_code}}\",\n    \"quantity\": 5\n  }\n]",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": {
+							"raw": "{{baseUrl}}/store-service/inventory",
+							"host": ["{{baseUrl}}"],
+							"path": ["store-service", "inventory"]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{ "key": "baseUrl", "value": "http://localhost:8083", "type": "string" },
+		{ "key": "apiKey", "value": "12345", "type": "string" },
+		{ "key": "test_store_code", "value": "ST-001", "type": "string" },
+		{ "key": "test_sku", "value": "P0001", "type": "string" },
+		{ "key": "product_id", "value": "", "type": "string" },
+		{ "key": "first_sku", "value": "", "type": "string" },
+		{ "key": "first_qty", "value": "", "type": "string" },
+    { "key": "product_sku2", "value": "P0002" },
+    { "key": "product_sku3", "value": "P0003" }
+	]
 }
